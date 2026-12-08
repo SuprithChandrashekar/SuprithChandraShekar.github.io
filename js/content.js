@@ -20,8 +20,11 @@ export const SITE = {
   connect: { label: "Connect on LinkedIn", href: "https://www.linkedin.com/in/suprith-c-shekar", mark: "SCS" },
 
   hero: {
-    titleLines: ["SUPRITH", "CHANDRA", "SHEKAR"],
-    tagline: "Quality engineering intern, Tesla Megapack.",
+    /* The big letters are a principle, the line under them says who is speaking, and the
+       small line is the ask. `motto` is the same principle as a sentence, for INFO. */
+    titleLines: ["EVERY DEFECT", "WAS ONCE", "A DECISION."],
+    motto: "Every defect was once a decision.",
+    tagline: "Suprith Chandra Shekar, quality engineering intern on Tesla Megapack.",
     byline: "M.S. Industrial Engineering, UIUC, May 2027. Open to full-time quality engineering roles from June 2027.",
     cue: "Scroll to run"
   },
@@ -59,7 +62,7 @@ export const SITE = {
   /* The short version, shown at the top of INFO. */
   about: [
     "Quality engineering intern on Megapack at Tesla's Megafactory in Texas since August 2026. M.S. Industrial Engineering at UIUC, May 2027, GPA 3.91.",
-    "At Tesla I have led a line-side containment and its 8D, run gage and torque capability studies in Minitab, and built the dashboard my team uses to track validation tickets.",
+    "I think every defect was once a decision, so I go looking for the decision. At Tesla that has meant leading a line-side containment and its 8D, measuring the measurement before trusting it, and building the dashboard my team works from.",
     "Before that I spent 2.5 years at Deloitte on a 200-person ServiceNow programme and was promoted ahead of cycle. In college I was quality lead and braking lead on a 60-member race team that won a national title in 2020.",
     "I'm looking for a full-time quality engineering role from June 2027."
   ],
@@ -95,10 +98,10 @@ export const SITE = {
   /* Six sectors along the runway. `at` is the scroll position each nav button jumps to. */
   sectors: [
     { id: "start",   label: "Start",   at: 0.0,   from: 0.0,   caption: "" },
-    { id: "builds",  label: "Projects", at: 0.112, from: 0.09,  caption: "Six projects, oldest first." },
-    { id: "numbers", label: "Numbers", at: 0.372, from: 0.36,  caption: "Six numbers, each with its source." },
-    { id: "method",  label: "Method",  at: 0.598, from: 0.585, caption: "How I work, in four settings." },
-    { id: "route",   label: "Career",  at: 0.778, from: 0.765, caption: "Where I have worked, oldest first." },
+    { id: "builds",  label: "Projects", at: 0.112, from: 0.09,  caption: "Six things I built. Each one taught me how something fails." },
+    { id: "numbers", label: "Numbers", at: 0.372, from: 0.36,  caption: "A number without a source is a rumour. These six name theirs." },
+    { id: "method",  label: "Method",  at: 0.598, from: 0.585, caption: "Four habits, set where I actually work." },
+    { id: "route",   label: "Career",  at: 0.778, from: 0.765, caption: "Five stops, oldest first. The same question at each: how does it fail?" },
     { id: "finish",  label: "Finish",  at: 1.0,   from: 0.945, caption: "" }
   ],
 
@@ -150,7 +153,7 @@ export const SITE = {
       slug: "simulator",
       kicker: "M.S. thesis, verification and validation",
       title: "Procedure Simulator V&V",
-      tagline: "Verification and validation plan for a mixed-reality neonatal procedure simulator.",
+      tagline: "A simulator is a safe place to be wrong. This is its test plan.",
       blurb: "I designed the verification and validation framework for a mixed-reality neonatal procedure simulator with DFSS and DMADV: project charter, CTQ tree, and an FMEA risk register that ranks seven failure modes by RPN. I chose the evaluation instruments and drafted the study protocol.",
       meta: [["Role", "V&V lead"], ["Lab", "HXRI, UIUC"], ["Method", "DFSS, FMEA"]],
       stack: ["DFSS / DMADV", "FMEA", "CTQ tree", "Meta Quest 3", "SUS, Sim-TLX, SSQ"],
@@ -180,67 +183,67 @@ export const SITE = {
   /* Each dial runs between two poles. `set` is where the pointer stops, 0 to 1. */
   method: [
     {
-      title: "Evidence first",
+      title: "Doubt the gauge",
       poles: ["Opinion", "Data"],
       set: 0.93,
-      body: "I run a gage study before I trust a tester and a capability study before I sign off a joint."
+      body: "Measure the measurement first. I run a gage study before I trust a tester, and a capability study before I sign off a joint."
     },
     {
-      title: "Failure modes first",
+      title: "Ask how it fails",
       poles: ["Happy path", "Failure modes"],
       set: 0.86,
-      body: "I start a design or process review from its FMEA: what can fail, how it gets caught and who owns it."
+      body: "Then ask how it works. I start a design or process review from its FMEA: what can fail, how it gets caught and who owns it."
     },
     {
-      title: "AI, with me in control",
+      title: "Automate the legwork",
       poles: ["By hand", "With agents"],
       set: 0.8,
-      body: "AI agents do the legwork on my task board. I set the work, review it and make the call."
+      body: "Keep the judgment. AI agents work the cards on my board. I set the work, review it and make the call."
     },
     {
-      title: "Sourced numbers",
+      title: "Source every number",
       poles: ["Rounded up", "As measured"],
       set: 0.97,
-      body: "Each number on this page names where it came from."
+      body: "A number without a source is a rumour. Each one on this page names where it came from."
     }
   ],
 
-  /* Oldest first. `thread` is the strip at the foot of each panel: the methods used there. */
+  /* Oldest first. `thread` is the strip at the foot of each panel: the thing that job taught me, in one line. */
   route: [
     {
       period: "2018 to 2022",
       org: "R.V. College of Engineering",
       role: "B.E. Mechanical Engineering. Team Helios Racing, lead engineer and quality lead",
-      body: "Owned the braking subsystem on a 60-member race team. National champions at Enduro Student India 2020. Interned at Larsen & Toubro Defense in 2020.",
-      thread: "DFMEA, DFM/DFA, GD&T, incoming inspection."
+      body: "Owned the braking subsystem on a 60-member race team and ran its DFMEA quality gates and incoming inspection. National champions at Enduro Student India 2020. Interned at Larsen & Toubro Defense in 2020.",
+      thread: "Going fast is the easy part. Stopping where you meant to is engineering."
     },
     {
       period: "2022 to 2024",
       org: "Deloitte",
       role: "Consulting Analyst, Customer Strategy and Applied Design. Bengaluru",
       body: "Phase-gate roadmaps and milestone governance for a 200-person ServiceNow ITSM/ITOM programme at a German enterprise. Pre-sales, RFP responses and executive presentations.",
-      thread: "Phase gates, dependency tracking, stakeholder workshops."
+      thread: "Dependencies don't read the project plan."
     },
     {
       period: "2024",
       org: "Deloitte",
       role: "Consultant, Enterprise Technology & Performance. Promoted ahead of cycle",
       body: "Execution governance for multi-site deployments across 30+ system interfaces. Wrote the SOPs and led defect resolution for a 10-person team.",
-      thread: "Release governance, SOPs, defect resolution."
+      thread: "An interface is where two teams' assumptions meet."
     },
     {
       period: "2025 to 2027",
       org: "University of Illinois",
       role: "M.S. Industrial Engineering, Urbana-Champaign. Graduate teaching assistant",
       body: "Design for Six Sigma, applied statistics, manufacturing quality and operations research. Thesis at the HXRI Lab: verification and validation of a mixed-reality simulator for neonatal procedure training.",
-      thread: "SPC, DOE, MSA, Design for Six Sigma."
+      thread: "The data doesn't know what you were hoping for."
     },
     {
       period: "Aug 2026 to now",
       org: "Tesla",
       role: "Quality engineering intern, Megapack",
-      body: "Megafactory Texas in Brookshire, on the battery quality team while new lines come into production. Containment and 8D, gage and capability studies, and the dashboard the team works from.",
-      thread: "8D, PFMEA, control plans, gage and capability studies in Minitab."
+      body: "Megafactory Texas in Brookshire, on the battery quality team while new lines come into production. Containment and 8D, PFMEA and control plan updates, gage and capability studies in Minitab.",
+      thread: "Whoever finds the problem owns it."
     }
   ],
 
@@ -254,9 +257,9 @@ export const SITE = {
 
   finale: {
     /* Converges out of the dust at the end of the runway. Wide and tall layouts. */
-    linesWide: ["AVAILABLE FROM", "JUNE 2027"],
-    linesTall: ["AVAILABLE", "FROM", "JUNE 2027"],
-    sub: "I'm looking for a full-time quality engineering role from June 2027. LinkedIn is the fastest way to reach me."
+    linesWide: ["MADE TODAY.", "ON THE GRID IN 2050."],
+    linesTall: ["MADE", "TODAY.", "ON THE GRID", "IN 2050."],
+    sub: "The quality calls made on a Megapack line this year will still matter in 2050. I'm looking for a full-time quality engineering role from June 2027."
   }
 };
 
