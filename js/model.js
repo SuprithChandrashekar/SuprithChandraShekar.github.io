@@ -537,7 +537,7 @@ export function createModelRunner({ renderer, tint = 0x2260d9, spec = {}, files 
     return {
       name: m.name, bytes: m.bytes, triangles: m.triangles, skinned: m.skinned,
       clips: m.clips.map((c) => c.name), clip: m.runName, idle: m.idleName,
-      mode: m.mixer ? "clips" : walking() ? "stride" : "glide", rigged: Boolean(m.rig),
+      mode: m.mixer ? "clips" : walking() ? "stride" : "glide", rigged: Boolean(m.rig), dropped: Boolean(files),
       size: m.size, settings: { ...cfg }
     };
   }

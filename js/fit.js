@@ -173,7 +173,7 @@ export function createFitPanel({ onModel, onApex }) {
         <label class="fit-check" id="fit-plant-row"><input type="checkbox" id="fit-plant" /> Run on the spot</label>
         <label class="fit-check" id="fit-stride-row"><input type="checkbox" id="fit-stride" /> Run from its skeleton</label>
         <label class="fit-code-label" for="fit-code">Settings for js/content.js</label>
-        <textarea id="fit-code" readonly rows="12" spellcheck="false"></textarea>
+        <textarea id="fit-code" readonly rows="13" spellcheck="false"></textarea>
         <div class="fit-row fit-actions">
           <button type="button" data-act="copy">Copy settings</button>
           <button type="button" data-act="apex">Use the mech</button></div>
@@ -224,7 +224,9 @@ export function createFitPanel({ onModel, onApex }) {
 
   /* What a first look at the file is worth saying. */
   function advice(i) {
-    const lines = ["This is a preview. To keep it, put the file in assets/models/ and paste the settings into js/content.js."];
+    const lines = [i.dropped
+      ? "This is a preview. To keep it, put the file in assets/models/ and paste the settings into js/content.js."
+      : "To make this the runner for every visitor, paste the settings into js/content.js."];
     if (i.mode === "stride") lines.push("The file has no animation, so the page is running its skeleton for it. If a limb bends the wrong way, untick Run from its skeleton and it will glide.");
     if (i.mode === "glide") lines.push("The file has no animation, so it glides. Give it a run clip and it will run. Mixamo adds one to any humanoid.");
     if (i.bytes > 15 * 1048576) lines.push(`${mb(i.bytes)} is heavy for a web page. Under 10 MB loads quickly.`);
