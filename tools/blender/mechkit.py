@@ -331,11 +331,12 @@ class Surface:
         return P, N, Ta, Ty
 
 def plate(surf, a0, a1, y0, y1, o=0.04, th=0.03, nu=None, nv=None, s0=0.0, s1=0.0, c0=0.0, c1=0.0,
-          ta0=0.0, ta1=0.0, cp=1.0, stripe=True, border=0.024, sw=0.008, bev=0.008):
+          ta0=0.0, ta1=0.0, cp=1.0, stripe=True, border=0.024, sw=0.008, bev=0.008, inner=False):
     """A curved shell plate cut from a surface between two angles and two heights.
     s0, s1 slant the bottom and top edges. c0, c1 push their middles out into a point.
     ta0, ta1 move the two side edges at the top, so the plate can taper. cp rounds the
-    point: 1 is a straight chevron, 2 a smooth arc."""
+    point: 1 is a straight chevron, 2 a smooth arc. Plates are open at the back, which
+    is fine against the frame. Pass inner=True for one whose underside can be seen."""
     if y0 > y1:
         y0, y1, s0, s1, c0, c1 = y1, y0, s1, s0, c1, c0
     if a0 > a1:
@@ -369,7 +370,7 @@ def plate(surf, a0, a1, y0, y1, o=0.04, th=0.03, nu=None, nv=None, s0=0.0, s1=0.
         bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     if stripe:
         stripe_region(bm, bm.faces[:], border, sw)
-    mods = [("SOLIDIFY", dict(thickness=th, offset=-1, use_rim=True, use_rim_only=True))]
+    mods = [("SOLIDIFY", dict(thickness=th, offset=-1, use_rim=True, use_rim_only=not inner))]
     if bev:
         mods.append(("BEVEL", dict(width=bev, segments=2, limit_method="ANGLE", angle_limit=rad(50))))
     return modified(bm, mods)

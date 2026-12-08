@@ -45,14 +45,17 @@ B = {k: Bone(k, v) for k, v in REST.items()}
 DECALS = {}   # lettering is kept apart so the mirrored side still reads the right way round
 MARKS = {}    # named points the page needs: feet, nozzles, blade tips
 
-def decal(bone, text, size, P, N, R, mat="paint"):
-    """Lettering on a right-side part and, reading the same way, on its left-side twin."""
+def decal(bone, text, size, P, N, R, mat="paint", turn_left=False):
+    """Lettering on a right-side part and on its left-side twin. It reads the same way on
+    both unless turn_left is set, which turns the left one half a turn."""
     for side, sx in (("R", 1), ("L", -1)):
         name = "decal_" + bone.replace("_R", "_" + side)
         d = DECALS.setdefault(name, Bone(name, Vector(REST[bone]) * Vector((sx, 1, 1))))
         fx = Vector((sx, 1, 1))
         n = (Vector(N) * fx).normalized()
         r = Vector(R) - n * Vector(R).dot(n)
+        if turn_left and sx < 0:
+            r = -r
         d.add(lettering(text, size, Vector(P) * fx, n, r), (mat,))
 
 def mark(name, bone, p):
@@ -124,7 +127,7 @@ b.plate(C, 100, 172, 0.43, 0.72, o=0.05, s0=-0.03, both=True)
 b.plate(C, 104, 168, 0.1, 0.41, o=0.035, s1=-0.03, border=0.02, sw=0.006, both=True)
 # collar
 b.plate(C, 16, 164, 0.726, 0.772, o=0.045, stripe=False, nv=2, both=True)
-b.plate(C, -150, 150, 0.79, 0.885, o=0.03, nu=20, nv=2, border=0.014, sw=0.005)
+b.plate(C, -150, 150, 0.79, 0.885, o=0.03, nu=20, nv=2, border=0.014, sw=0.005, inner=True)
 b.add(wrap(C, 0.872, 0.89, o=0.012, nv=1), ("gold",))
 for sx in (-1, 1):
     # shoulder yokes
@@ -193,9 +196,9 @@ b.add(plate(H, -98, 98, 0.15, 0.275, o=0.006, th=0.01, stripe=False, bev=0.003, 
 # the brow dips to a point over the nose and the cheek guards rise to meet it, so the
 # visor shows as two narrow swept eyes with a light line under the brow
 BROW = dict(c0=-0.04, cp=1.3, nu=20)
-b.plate(H, -106, 106, 0.262, 0.335, o=0.03, th=0.03, c1=0.02, nv=2, border=0.012, sw=0.005, **BROW)
+b.plate(H, -106, 106, 0.262, 0.335, o=0.03, th=0.03, c1=0.02, nv=2, border=0.012, sw=0.005, inner=True, **BROW)
 b.add(plate(H, -96, 96, 0.25, 0.262, o=0.013, th=0.008, stripe=False, bev=0, nv=1, c1=-0.04, **BROW), ("glow",))
-b.plate(H, 7, 108, 0.02, 0.1825, o=0.026, th=0.024, s1=0.0175, nu=10, border=0.013, sw=0.005, both=True)
+b.plate(H, 7, 108, 0.02, 0.1825, o=0.026, th=0.024, s1=0.0175, nu=10, border=0.013, sw=0.005, inner=True, both=True)
 b.add(plate(H, -5.5, 5.5, 0.012, 0.172, o=0.042, th=0.02, stripe=False, bev=0.004, nu=2, nv=4), ("gold",))
 # racing stripe over the crown, front and back
 b.add(plate(H, -4, 4, 0.335, 0.415, o=0.008, th=0.01, stripe=False, bev=0.002, nu=2, nv=4), ("gold",))
@@ -238,11 +241,11 @@ F = Surface([
     K(0.42, wi=0.2, wo=0.2, d=0.2, e=1.6),
     K(0.52, wi=0.13, wo=0.16, d=0.1, e=1.6),
 ], frame=Matrix.Rotation(rad(-78), 4, "Z"))
-b.plate(F, -194, 14, -0.16, 0.06, o=-0.02, th=0.03, nu=14, nv=3, border=0.02, sw=0.006)
-b.plate(F, -202, 22, 0.03, 0.5, o=0.02, th=0.035, nu=16, nv=7, ta0=62, ta1=-62)
+b.plate(F, -194, 14, -0.16, 0.06, o=-0.02, th=0.03, nu=14, nv=3, border=0.02, sw=0.006, inner=True)
+b.plate(F, -202, 22, 0.03, 0.5, o=0.02, th=0.035, nu=16, nv=7, ta0=62, ta1=-62, inner=True)
 for a0, t in ((-210, 62), (20, -62)):
-    b.add(plate(F, a0, a0 + 10, 0.03, 0.5, o=0.034, th=0.03, stripe=False, bev=0.004, nu=1, nv=7, ta0=t, ta1=t), ("gold",))
-b.add(plate(F, -142, -38, 0.488, 0.515, o=0.034, th=0.03, stripe=False, bev=0.004, nu=8, nv=1), ("gold",))
+    b.add(plate(F, a0, a0 + 10, 0.03, 0.5, o=0.034, th=0.03, stripe=False, bev=0.004, nu=1, nv=7, ta0=t, ta1=t, inner=True), ("gold",))
+b.add(plate(F, -142, -38, 0.488, 0.515, o=0.034, th=0.03, stripe=False, bev=0.004, nu=8, nv=1, inner=True), ("gold",))
 b.add(plate(F, -94, -86, 0.045, 0.48, o=0.04, th=0.014, stripe=False, bev=0.003, nu=2, nv=7), ("gold",))
 for a, y in ((-150, 0.09), (-30, 0.09), (-120, 0.3), (-60, 0.3)):
     bolt_at(b, F, a, y, 0.022)
@@ -312,7 +315,7 @@ b.plate(T, -126, -58, -0.94, -0.2, o=0.03, stripe=False, mat="satin")
 for a, y in ((-40, -0.06), (40, -0.06), (-30, -0.78), (30, -0.78)):
     bolt_at(b, T, a, y, 0.054 if y < -0.5 else 0.042)
 Pd, Nd, Ta, Ty = T.frame(92, -0.62, 0.043)
-decal("hip_R", "SC-01", 0.085, Pd, Nd, -Ty)
+decal("hip_R", "SC-01", 0.085, Pd, Nd, -Ty, turn_left=True)
 b.add(tube([(-0.12, -0.16, -0.14), (-0.215, -0.55, -0.04), (-0.14, -0.98, -0.1)], 0.015), ("rubber",))
 piston(b, (0.0, -0.2, 0.245), (0.0, -1.0, 0.185), 0.024)
 
@@ -329,7 +332,7 @@ brake(b, (0.182, 0.0, 0.0), 0.165, 1, 2.3)
 brake(b, (-0.182, 0.0, 0.0), 0.165, -1, 2.3)
 b.wrap(S, -0.04, -1.0, o=-0.014)
 # shin guard that runs up into a pointed knee
-b.plate(S, -62, 62, -0.97, -0.02, o=0.04, c1=0.25, c0=-0.03, nu=10, nv=9)
+b.plate(S, -62, 62, -0.97, -0.02, o=0.04, c1=0.25, c0=-0.03, nu=10, nv=9, inner=True)
 b.add(plate(S, -3.2, 3.2, -0.93, 0.17, o=0.062, th=0.014, stripe=False, bev=0.003, nu=2, nv=10), ("gold",))
 b.plate(S, 70, 150, -0.9, -0.14, o=0.04, s0=0.04, s1=0.05)
 b.plate(S, -150, -70, -0.9, -0.14, o=0.04, s0=-0.04, s1=-0.05)
