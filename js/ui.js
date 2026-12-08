@@ -74,7 +74,7 @@ function infoHTML(c) {
   `;
 }
 
-export function createUI({ content, onJump, onRestart, onBg, onSound = () => {}, onTheme = () => {}, onLight = () => {} }) {
+export function createUI({ content, onJump, onRestart, onBg, onSound = () => {}, onTheme = () => {}, onLight = () => {}, onMech = () => {} }) {
   const root = document.documentElement;
   const sectors = content.sectors;
 
@@ -173,6 +173,34 @@ export function createUI({ content, onJump, onRestart, onBg, onSound = () => {},
     });
   }
 
+  /* The bar of switches and the speed and distance readout share the bottom edge. On a
+     narrow screen the bar can reach the readout's corner, and then the readout steps aside.
+     The bar can also wrap onto a second row there, so the page is told how tall it is. */
+  const bar = document.querySelector(".controls");
+  const readout = document.querySelector(".telemetry");
+  function fitBar() {
+    root.style.setProperty("--bar-h", `${bar.offsetHeight}px`);
+    const tight = bar.getBoundingClientRect().left < readout.getBoundingClientRect().right + 8;
+    if (tight) root.dataset.tight = "";
+    else delete root.dataset.tight;
+  }
+  if (bar && readout) {
+    if ("ResizeObserver" in window) {
+      const watch = new ResizeObserver(fitBar);
+      watch.observe(bar);
+      watch.observe(readout);
+    }
+    window.addEventListener("resize", fitBar);
+    fitBar();
+  }
+
+  /* Which mech runs. Pressed means the new one. The page answers through setMech. */
+  const mechBtn = $("mech");
+  mechBtn.addEventListener("click", () => onMech(mechBtn.getAttribute("aria-pressed") !== "true"));
+  function setMech(isNew) {
+    mechBtn.setAttribute("aria-pressed", String(isNew));
+  }
+
   /* Sound. The button asks. The page answers through setSound once it knows. */
   const soundBtn = $("sound");
   soundBtn.addEventListener("click", () => onSound(soundBtn.getAttribute("aria-pressed") !== "true"));
@@ -269,8 +297,9 @@ export function createUI({ content, onJump, onRestart, onBg, onSound = () => {},
   }
 
   return {
-    update, lights, inlineInfo, setSound,
+    update, lights, inlineInfo, setSound, setMech,
     offerSound: () => { soundBtn.hidden = false; },
+    offerMech: () => { mechBtn.hidden = false; },
     initBg: () => { if (invited) setTheme(true); else applyBg(saved, false); },
     cancelLights: () => { lightsRun++; lamps.forEach((l) => l.classList.remove("on")); }
   };
