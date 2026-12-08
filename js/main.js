@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { SITE } from "./content.js";
 import { HeroTitle } from "./halftone.js";
 import { createMech } from "./mech.js";
-import { createModelRunner, runnerSpec, baseName, clean, RUNNER_DEFAULTS, TYPES_TEXT } from "./model.js";
+import { createClassicMech } from "./mech-classic.js";
+import { createModelRunner, runnerSpec, baseName, clean, BUILT_IN, RUNNER_DEFAULTS, TYPES_TEXT } from "./model.js";
 import { createFitPanel, watchDrops } from "./fit.js";
 import { createWorld, LENGTH } from "./world.js";
 import { createRig } from "./rig.js";
@@ -41,6 +42,7 @@ async function boot() {
   let bgHex = "#2260d9";
   let onBgChange = null;
   let onThemeChange = null;
+  let onMechChange = null;
   let jump = () => {};
   let restart = () => {};
 
@@ -56,6 +58,7 @@ async function boot() {
       if (onBgChange) onBgChange(hex, ink);
     },
     onSound: (want) => audio.setOn(want),
+    onMech: (wantNew) => { if (onMechChange) onMechChange(wantNew); },
     onLight: (n) => audio.light(n),
     onTheme: (theme) => { if (onThemeChange) onThemeChange(theme); }
   });
@@ -110,25 +113,30 @@ async function boot() {
      address, or dropped on the page. If a model cannot be loaded the mech takes its place. */
   const dropHint = `Drop a model file anywhere on this page, or open one, to try it as the runner: ${TYPES_TEXT}. A zip or a folder works too.`;
   let mech = null;
+  let running = "";         // "classic", "apex", or "model" for anything loaded from a file
+  let home = RUNNER_DEFAULTS.model;   // the mech to go back to when a model is given up on
   let trim = null;          // the metal the guest look gives the mech, or null for its gold
+  const NAMES = { classic: "The first mech", apex: "Apex, the new mech" };
+  // the cel-drawn mech sizes its ink line and screentone dots to the screen
+  const view = () => [renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), renderer.getPixelRatio()];
   const panel = createFitPanel({
     onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
-    onApex: () => useRunner({ ...RUNNER_DEFAULTS }, null, true)
+    onApex: () => useRunner({ ...RUNNER_DEFAULTS, model: home }, null, true)
   });
   function useRunner(spec, files = null, show = false) {
-    const builtIn = spec.model === "apex" && !files;
+    const builtIn = !files && BUILT_IN.includes(spec.model);
     const title = files ? files.main.name : baseName(clean(spec.model));
     // only a message written for the panel is shown in it, never a raw error
     const reason = (err) => `${err && err.told ? err.message : "This file could not be read as a model."} The mech is running in its place.`;
     let next;
     try {
-      next = builtIn
-        ? createMech({ renderer, tint: bgHex })
-        : createModelRunner({ renderer, tint: bgHex, spec, files });
+      next = !builtIn
+        ? createModelRunner({ renderer, tint: bgHex, spec, files })
+        : spec.model === "apex" ? createMech({ renderer, tint: bgHex }) : createClassicMech();
     } catch (err) {
       console.error(err);
       if (builtIn) throw err;
-      if (!mech || typeof mech.apply === "function") useRunner({ ...RUNNER_DEFAULTS });
+      if (!mech || typeof mech.apply === "function") useRunner({ ...RUNNER_DEFAULTS, model: home });
       if (show) panel.tell(title, reason(err));
       return;
     }
@@ -137,22 +145,32 @@ async function boot() {
       mech.dispose();
     }
     mech = next;
+    running = builtIn ? spec.model : "model";
+    if (builtIn) home = spec.model;
+    ui.setMech(running === "apex");
     next.setTrim(trim);
+    if (next.setView) next.setView(...view());
     scene.add(next.root);
     if (show && !builtIn) panel.tell(title, "Loading.");
     next.ready.then(() => {
       if (mech !== next || !show) return;
-      if (builtIn) panel.tell("Apex, the built-in mech", dropHint);
+      if (builtIn) panel.tell(NAMES[spec.model], dropHint);
       else {
         panel.show(next);
         audio.ui("swap");
       }
     }, (err) => {
-      if (mech !== next || builtIn) return;
+      if (mech !== next) return;
       // the reason always reaches the console, for whoever set the model up
       if (err && err.told) console.warn(`The runner model was not used. ${err.message}`);
       else console.error(err);
-      useRunner({ ...RUNNER_DEFAULTS });
+      // The first mech is drawn in code and cannot fail to load. The new one is a file
+      // and can, and then the first one runs.
+      if (builtIn) {
+        if (spec.model !== "classic") useRunner({ ...RUNNER_DEFAULTS, model: "classic" });
+        return;
+      }
+      useRunner({ ...RUNNER_DEFAULTS, model: home });
       // a visitor is not told about a broken model, only someone who has the panel open
       if (show) {
         panel.tell(title, reason(err));
@@ -160,7 +178,24 @@ async function boot() {
       }
     });
   }
-  useRunner(runnerSpec(SITE.runner, params), null, params.has("fit"));
+  /* Which mech runs. The site names one in js/content.js. A visitor's own choice with the
+     NEW MECH button is kept for their next visit, and ?mech= on the address overrides both.
+     None of that applies when the address or the site names a model of its own. */
+  const first = runnerSpec(SITE.runner, params);
+  if (BUILT_IN.includes(first.model) && !params.has("model")) {
+    let kept = null;
+    try { kept = localStorage.getItem("run-mech"); } catch (e) { /* no storage, no memory of it */ }
+    const asked = params.get("mech");
+    if (BUILT_IN.includes(asked)) first.model = asked;
+    else if (BUILT_IN.includes(kept)) first.model = kept;
+  }
+  useRunner(first, null, params.has("fit"));
+  if (BUILT_IN.includes(runnerSpec(SITE.runner).model)) ui.offerMech();
+  onMechChange = (wantNew) => {
+    const model = wantNew ? "apex" : "classic";
+    try { localStorage.setItem("run-mech", model); } catch (e) { /* the choice just won't be kept */ }
+    useRunner({ ...RUNNER_DEFAULTS, model }, null, !document.getElementById("fit").hidden);
+  };
   watchDrops({
     onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
     onProblem: (text) => {
@@ -225,6 +260,7 @@ async function boot() {
     const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     rig.resize(w, h);
+    if (mech.setView) mech.setView(...view());
     world.layoutFinale(camera);
     layoutTitle();
   };
@@ -398,7 +434,8 @@ async function boot() {
       centre,
       aspect: camera.aspect,
       belt: reduced ? 0 : 24 * launch,
-      arcs: flatOut > 0 ? { points: arcPoints, count: mech.anchors(arcPoints), power: flatOut, origin: runner } : null
+      arcs: flatOut > 0 ? { points: arcPoints, count: mech.anchors(arcPoints), power: flatOut, origin: runner } : null,
+      cartoon: running === "classic"
     });
 
     setTransparent(p < 0.09);
@@ -432,7 +469,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // small handle for debugging from the console
-  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, useRunner, audio };
+  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, get running() { return running; }, useRunner, audio };
 }
 
 boot();

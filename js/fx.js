@@ -1,7 +1,8 @@
 /* Effects around the runner: dust kicked up at each foot strike, focus lines
    that crowd in from the edges of the frame when the page is scrolled hard or
    the runner leaves the blocks, and arcs that jump between the blade tips when
-   it is flat out. All three are redrawn on twos. */
+   it is flat out. All three are redrawn on twos. The dust comes in two kinds:
+   soft for a runner that is lit, and a cartoon cloud for the one that is drawn. */
 
 import * as THREE from "three";
 
@@ -27,9 +28,32 @@ function puffTexture() {
   return t;
 }
 
+/* A cartoon cloud: flat white lobes inside an ink line, with two brush ticks. */
+function cloudTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 192;
+  const x = c.getContext("2d");
+  const lobes = [[72, 122, 46], [128, 92, 60], [186, 120, 44], [128, 134, 48]];
+  x.fillStyle = "#08080a";
+  for (const [cx, cy, r] of lobes) { x.beginPath(); x.arc(cx, cy, r + 7, 0, Math.PI * 2); x.fill(); }
+  x.fillStyle = "#ffffff";
+  for (const [cx, cy, r] of lobes) { x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); }
+  x.strokeStyle = "#08080a";
+  x.lineWidth = 6;
+  x.lineCap = "round";
+  x.beginPath(); x.arc(118, 100, 30, 3.5, 4.5); x.stroke();
+  x.beginPath(); x.arc(176, 124, 22, 5.2, 6.1); x.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function createFx({ scene }) {
   /* Dust puffs */
   const tex = puffTexture();
+  let cloud = null;       // painted the first time a drawn runner needs it
+  let drawn = false;
   const puffs = [];
   for (let i = 0; i < 8; i++) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
@@ -47,6 +71,21 @@ export function createFx({ scene }) {
     p.sprite.position.set(pos.x + (Math.random() - 0.5) * 0.3, 0.22, pos.z + 0.35);
     p.sprite.material.rotation = (Math.random() - 0.5) * 0.5;
     p.sprite.visible = true;
+    if (drawn) {
+      // a cloud is held between redraws, so it is given its first drawing here
+      p.sprite.scale.set(p.size * 0.55 * 1.33, p.size * 0.55, 1);
+      p.sprite.material.opacity = 1;
+    }
+  }
+
+  function setDrawn(on) {
+    if (on === drawn) return;
+    drawn = on;
+    if (on && !cloud) cloud = cloudTexture();
+    for (const p of puffs) {
+      p.sprite.material.map = on ? cloud : tex;
+      p.sprite.visible = false;
+    }
   }
 
   /* Focus lines, drawn in screen space over the finished frame */
@@ -124,8 +163,10 @@ export function createFx({ scene }) {
   /* speed: 0 at rest, about 1 in a hard scroll. centre: runner position in clip space.
      belt: how fast the runway surface is passing, units per second.
      arcs: null, or { points, count, power, origin }: world positions to spark between,
-     and the runner's own position. */
-  function update(dt, { speed, centre, aspect, belt, arcs = null }) {
+     and the runner's own position.
+     cartoon: true while the runner is the drawn one, which gets the cartoon dust. */
+  function update(dt, { speed, centre, aspect, belt, arcs = null, cartoon = false }) {
+    setDrawn(cartoon);
     clock += dt;
     const tick = clock >= TWO;
     if (tick) clock %= TWO;
@@ -142,9 +183,19 @@ export function createFx({ scene }) {
 
     for (const p of puffs) {
       if (!p.sprite.visible) continue;
-      p.life += dt / 0.55;
+      p.life += dt / (drawn ? 0.4 : 0.55);
       p.sprite.position.z += belt * dt * 0.14;
       if (p.life >= 1) { p.sprite.visible = false; continue; }
+      if (drawn) {
+        // five drawings, held on twos like the mech they follow
+        if (!tick) continue;
+        const step = Math.floor(p.life * 5) / 5;
+        const size = p.size * (0.55 + 1.25 * step);
+        p.sprite.scale.set(size * 1.33, size, 1);
+        p.sprite.position.y = 0.22 + step * 0.4;
+        p.sprite.material.opacity = step < 0.5 ? 1 : 1 - (step - 0.4) * 1.3;
+        continue;
+      }
       const q = p.life;
       const s = p.size * (0.7 + 1.6 * q);
       p.sprite.scale.set(s * 1.33, s, 1);

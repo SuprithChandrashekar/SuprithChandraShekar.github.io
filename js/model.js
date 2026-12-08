@@ -22,8 +22,11 @@ const BASIS = new URL("../vendor/basis/", import.meta.url).href;
 
 export const MODEL_TYPES = ["glb", "gltf", "vrm", "fbx", "obj", "dae", "stl", "ply"];   // a .vrm is a .glb with extras
 export const TYPES_TEXT = MODEL_TYPES.map((t) => "." + t).join(", ");
+// The two mechs that come with the site: the first one, drawn flat like a frame of manga,
+// and Apex, the black and gold one built in Blender. The first is the one visitors meet.
+export const BUILT_IN = ["classic", "apex"];
 export const RUNNER_DEFAULTS = {
-  model: "apex", yaw: 180, tilt: 0, height: 3.2, lift: 0, clip: null, idle: null, speed: 1, inPlace: true, stride: true, credit: ""
+  model: "classic", yaw: 180, tilt: 0, height: 3.2, lift: 0, clip: null, idle: null, speed: 1, inPlace: true, stride: true, credit: ""
 };
 const RATE = Math.PI * 3;          // stride phase per second for a built stride, the same as the mech's
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -102,7 +105,7 @@ export function runnerSpec(configured = {}, params = new URLSearchParams()) {
   const spec = tidy({ ...RUNNER_DEFAULTS, ...(configured && typeof configured === "object" ? configured : {}) });
   if (params.has("model")) {
     const asked = params.get("model").trim();
-    if (asked === "apex" || (asked !== "" && onThisSite(asked))) {
+    if (BUILT_IN.includes(asked) || (asked !== "" && onThisSite(asked))) {
       // a different model starts from the default fit, not the configured model's
       if (asked !== spec.model) Object.assign(spec, RUNNER_DEFAULTS, { model: asked });
     } else console.warn("Ignored ?model: only files on this site can be loaded that way.");
