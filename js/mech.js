@@ -1,317 +1,273 @@
-/* The runner. An original sprinter mech built from superellipsoids and drawn
-   like a frame of colour manga: flat colour, a hard light/shadow split,
-   screentone dots in the shadow, solid ink in the deepest shadow, and an ink
-   outline whose weight grows on the side away from the light.
-   The sprint is an eight-drawing cycle, held the way hand-drawn animation is. */
+/* The runner: an original pursuit mech in black, gold and red.
+
+   The model is built in Blender by tools/blender/build_mech.py and saved as
+   assets/mech/apex.glb: one mesh per bone, right side only, with ambient
+   occlusion baked into the vertex colours. This file mirrors the left side,
+   hangs the meshes on a skeleton, paints them with studio reflections, and
+   runs the sprint cycle. The mech faces -Z and its right side is +X. */
 
 import * as THREE from "three";
+import { GLTFLoader, MeshoptDecoder } from "../vendor/gltf-loader.min.js";
 
-const celVert = /* glsl */ `
-  varying vec2 vUv;
-  varying vec3 vN;
-  varying vec3 vV;
-  void main() {
-    vUv = uv;
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vN = normalMatrix * normal;
-    vV = -mv.xyz;
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const celFrag = /* glsl */ `
-  uniform vec3 uBase;   // lit colour
-  uniform vec3 uShade;  // shadow colour
-  uniform vec3 uTone;   // screentone dot colour inside the shadow
-  uniform vec3 uCore;   // deepest shadow, spotted in as solid ink
-  uniform vec3 uLine;   // panel line colour
-  uniform vec3 uSpec;   // highlight colour
-  uniform vec3 uLight;  // key light, view space
-  uniform float uLineAlpha;
-  uniform float uGloss;
-  uniform float uFlat;  // 1 for lamps: flat colour, no shading
-  uniform float uWidth; // panel line weight in pixels
-  uniform float uCell;  // screentone cell in pixels
-  uniform float uGrain;
-  uniform float uGrainPx;
-  varying vec2 vUv;
-  varying vec3 vN;
-  varying vec3 vV;
-
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
-  void main() {
-    vec3 N = normalize(vN);
-    vec3 V = normalize(vV);
-    float ndl = dot(N, uLight);
-    float aa = fwidth(ndl) * 1.25 + 1e-4;
-    float lit = smoothstep(0.16 - aa, 0.16 + aa, ndl);
-    float core = 1.0 - smoothstep(-0.5 - aa, -0.5 + aa, ndl);
-
-    // screentone at 45 degrees. Dots grow as the surface turns away from the light.
-    vec2 sp = mat2(0.7071, -0.7071, 0.7071, 0.7071) * (gl_FragCoord.xy / uCell);
-    float depth = clamp((0.16 - ndl) / 0.66, 0.0, 1.0);
-    float r = mix(0.15, 0.5, depth);
-    float dots = 1.0 - smoothstep(r - 0.07, r + 0.07, length(fract(sp) - 0.5));
-    vec3 shadow = mix(mix(uShade, uTone, dots), uCore, core);
-    vec3 col = mix(shadow, uBase, lit);
-
-    // one hard highlight
-    vec3 H = normalize(uLight + V);
-    float s = dot(N, H);
-    float sa = fwidth(s) * 1.5 + 1e-4;
-    col = mix(col, uSpec, smoothstep(0.972 - sa, 0.972 + sa, s) * lit * uGloss);
-
-    // panel lines along latitude and longitude. uv arrives multiplied by the grid counts.
-    vec2 fw = max(fwidth(vUv), vec2(1e-5));
-    vec2 d = abs(fract(vUv - 0.5) - 0.5) / fw;
-    vec2 l = 1.0 - smoothstep(vec2(uWidth * 0.5 - 0.6), vec2(uWidth * 0.5 + 0.6), d);
-    l *= 1.0 - smoothstep(vec2(0.2), vec2(0.45), fw);
-    col = mix(col, uLine, max(l.x, l.y) * uLineAlpha);
-
-    col = mix(col, uBase, uFlat);
-    // a little paper grain
-    col += (hash(floor(gl_FragCoord.xy / uGrainPx)) - 0.5) * uGrain;
-    gl_FragColor = vec4(col, 1.0);
-  }
-`;
-
-const inkVert = /* glsl */ `
-  uniform vec3 uLight;
-  uniform float uThick;   // outline thickness in world units
-  uniform float uPx;      // pixels per world unit at distance 1
-  uniform vec2 uClamp;    // min and max thickness in pixels
-  void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vec3 n = normalize(normalMatrix * normal);
-    // line weight: heavier on the side away from the light
-    float away = clamp(-dot(n, uLight), 0.0, 1.0);
-    float w = uThick * (0.8 + 0.9 * away);
-    float px = w * uPx / max(0.1, -mv.z);
-    w *= clamp(px, uClamp.x, uClamp.y) / max(px, 1e-4);
-    mv.xyz += n * w;
-    gl_Position = projectionMatrix * mv;
-  }
-`;
-
-const inkFrag = /* glsl */ `
-  uniform vec3 uInk;
-  void main() { gl_FragColor = vec4(uInk, 1.0); }
-`;
-
-const spow = (x, e) => Math.sign(x) * Math.pow(Math.abs(x), e);
-const even = (n) => Math.max(2, Math.round(n / 2) * 2);
-const rgb = (hex) => new THREE.Vector3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
-
-/* Superellipsoid with semi-axes a, b, c. e1 and e2 below 1 square the shape off.
-   taper widens (+) or narrows (-) the top relative to the bottom. */
-function shell(a, b, c, { e1 = 1, e2 = 1, taper = 0, cell = 0.2 } = {}) {
-  const r = Math.sqrt((a * a + c * c) / 2);
-  const nLon = even(Math.min(18, Math.max(6, (2 * Math.PI * r) / cell)));
-  const nLat = Math.min(10, Math.max(3, Math.round((Math.PI * Math.sqrt((b * b + r * r) / 2)) / cell)));
-  const nu = Math.max(20, nLat * 5);
-  const nv = Math.max(32, nLon * 3);
-
-  const pos = [];
-  const uv = [];
-  const idx = [];
-  for (let i = 0; i <= nu; i++) {
-    const u = -Math.PI / 2 + (Math.PI * i) / nu;
-    const cu = spow(Math.cos(u), e1);
-    const su = spow(Math.sin(u), e1);
-    const k = 1 + taper * su;
-    for (let j = 0; j <= nv; j++) {
-      const v = -Math.PI + (2 * Math.PI * j) / nv;
-      pos.push(a * cu * spow(Math.cos(v), e2) * k, b * su, c * cu * spow(Math.sin(v), e2) * k);
-      uv.push((j / nv) * nLon, (i / nu) * nLat);
-    }
-  }
-  for (let i = 0; i < nu; i++) {
-    for (let j = 0; j < nv; j++) {
-      const p = i * (nv + 1) + j;
-      idx.push(p, p + nv + 1, p + 1, p + 1, p + nv + 1, p + nv + 2);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-
-  // Weld normals across the longitude seam and at both poles so the ink outline closes cleanly.
-  const nrm = g.attributes.normal;
-  const row = nv + 1;
-  const tmp = new THREE.Vector3();
-  for (let i = 0; i <= nu; i++) {
-    if (i === 0 || i === nu) {
-      tmp.set(0, 0, 0);
-      for (let j = 0; j <= nv; j++) {
-        tmp.x += nrm.getX(i * row + j);
-        tmp.y += nrm.getY(i * row + j);
-        tmp.z += nrm.getZ(i * row + j);
-      }
-      tmp.normalize();
-      for (let j = 0; j <= nv; j++) nrm.setXYZ(i * row + j, tmp.x, tmp.y, tmp.z);
-    } else {
-      const p0 = i * row;
-      const p1 = i * row + nv;
-      tmp.set(nrm.getX(p0) + nrm.getX(p1), nrm.getY(p0) + nrm.getY(p1), nrm.getZ(p0) + nrm.getZ(p1)).normalize();
-      nrm.setXYZ(p0, tmp.x, tmp.y, tmp.z);
-      nrm.setXYZ(p1, tmp.x, tmp.y, tmp.z);
-    }
-  }
-  return g;
-}
+const MODEL = new URL("../assets/mech/apex.glb", import.meta.url).href;
+const SCALE = 0.7;                 // model units to world units
+const RATE = Math.PI * 3;          // stride phase per second: three footfalls a second
 
 const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => t * t * (3 - 2 * t);
 const bump = (s, centre, width) => {
   let d = Math.abs(((s - centre + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI);
   d /= width;
   return Math.exp(-d * d);
 };
 
-const DRAWINGS = 8;                     // drawings in one stride cycle
-const STEP = (Math.PI * 2) / DRAWINGS;
-const RATE = STEP * 12;                 // twelve drawings a second at base cadence
+/* ---------- light ---------- */
 
-export function createMech() {
-  const light = new THREE.Vector3(-0.62, 0.58, 0.5).normalize();
-  const shared = {
-    uLight: { value: light },
-    uWidth: { value: 1.1 },
-    uCell: { value: 5 },
-    uGrain: { value: 0.035 },
-    uGrainPx: { value: 1 }
+/* The mech is lit only by this small studio: strip lights and soft boxes that show up as
+   reflections in the paint. The floor glow takes the page's background colour. */
+function studio(renderer, tint) {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x07090d);
+  const lamp = (w, h, pos, rot, v, c = [1, 1, 1]) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(v * c[0], v * c[1], v * c[2]), side: THREE.DoubleSide })
+    );
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    env.add(m);
   };
+  const t = [tint.r, tint.g, tint.b];
+  lamp(7, 7, [0, 9, -1], [Math.PI / 2, 0, 0], 3.2);
+  lamp(1.0, 16, [-9, 3, -3], [0, Math.PI / 2, 0], 8);
+  lamp(0.7, 16, [-7, 3, 6], [0, Math.PI / 2.6, 0], 6, [0.8, 0.9, 1]);
+  lamp(1.0, 16, [9, 3, 1], [0, -Math.PI / 2, 0], 10, [0.75, 0.85, 1]);
+  lamp(18, 1.2, [0, 0.6, -9], [0, 0, 0], 5, [1, 0.95, 0.85]);
+  lamp(5, 5, [3, 6, -8], [0.5, 0, 0], 3.5, [1, 0.96, 0.9]);
+  lamp(16, 3, [0, 6, 9], [0, Math.PI, 0], 3, [0.7, 0.8, 1]);
+  lamp(40, 40, [0, -4, 0], [-Math.PI / 2, 0, 0], 0.35, t);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(env, 0.03).texture;
+  pmrem.dispose();
+  env.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+  return tex;
+}
 
-  const paint = ({ base, shade, tone, core, line = 0x000000, lineAlpha = 0, spec = 0xffffff, gloss = 1, flat = 0 }) =>
-    new THREE.ShaderMaterial({
-      vertexShader: celVert,
-      fragmentShader: celFrag,
-      uniforms: {
-        ...shared,
-        uBase: { value: rgb(base) },
-        uShade: { value: rgb(shade ?? base) },
-        uTone: { value: rgb(tone ?? base) },
-        uCore: { value: rgb(core ?? base) },
-        uLine: { value: rgb(line) },
-        uSpec: { value: rgb(spec) },
-        uLineAlpha: { value: lineAlpha },
-        uGloss: { value: gloss },
-        uFlat: { value: flat }
-      }
-    });
+/* ---------- paint ---------- */
 
-  // Off-white armour over a graphite frame with orange plates. Shadows lean blue-violet.
-  const P = {
-    armour: paint({ base: 0xf4f0e6, shade: 0xb6bcd6, tone: 0x8a92bb, core: 0x14151b, line: 0x2b2d36, lineAlpha: 0.5 }),
-    frame: paint({ base: 0x3d404a, shade: 0x25272f, tone: 0x15161b, core: 0x070709, line: 0x858a95, lineAlpha: 0.32, spec: 0xa3a9b6, gloss: 0.8 }),
-    orange: paint({ base: 0xe8551c, shade: 0xb1380f, tone: 0x872808, core: 0x2a0c03, line: 0x5e1b05, lineAlpha: 0.5, spec: 0xffdcc0 }),
-    joint: paint({ base: 0x212329, shade: 0x131419, tone: 0x0b0b0e, core: 0x050506, spec: 0x5c606a, gloss: 0.5 }),
-    // lamps: a red tail bar and brake strips, a green sensor band
-    red: paint({ base: 0xff2a2a, flat: 1 }),
-    green: paint({ base: 0xa6e23a, flat: 1 })
+const shared = {
+  uExposure: { value: 1.05 },
+  uRim: { value: new THREE.Color(0.55, 0.72, 1.0) },
+  uRimPower: { value: 0.1 }
+};
+
+/* Every painted surface gets the same finishing: the baked occlusion also dims its
+   reflections, a cool rim catches the edges, and highlights roll off like film. */
+function finished(material) {
+  material.vertexColors = true;
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shared);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+        uniform float uExposure;
+        uniform vec3 uRim;
+        uniform float uRimPower;
+        vec3 filmic(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }`)
+      .replace("#include <tonemapping_fragment>", `
+        float occ = vColor.r;
+        float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+        gl_FragColor.rgb += uRim * uRimPower * edge * occ;
+        gl_FragColor.rgb *= 0.3 + 0.7 * occ;
+        gl_FragColor.rgb = filmic(gl_FragColor.rgb * uExposure);`);
   };
+  return material;
+}
 
-  const ink = new THREE.ShaderMaterial({
-    vertexShader: inkVert,
-    fragmentShader: inkFrag,
-    uniforms: {
-      uLight: { value: light },
-      uInk: { value: rgb(0x08080a) },
-      uThick: { value: 0.031 },
-      uPx: { value: 900 },
-      uClamp: { value: new THREE.Vector2(1.4, 5.5) }
-    },
-    side: THREE.BackSide
-  });
-
-  const node = (parent, x = 0, y = 0, z = 0) => {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    parent.add(g);
-    return g;
+function paints(envMap) {
+  const std = (o) => finished(new THREE.MeshStandardMaterial({ envMap, ...o }));
+  const coat = (o) => finished(new THREE.MeshPhysicalMaterial({ envMap, clearcoat: 1, clearcoatRoughness: 0.1, ...o }));
+  return {
+    armour: coat({ color: 0x07080b, metalness: 0.6, roughness: 0.32, envMapIntensity: 1.3, clearcoatRoughness: 0.14 }),
+    satin: std({ color: 0x0c0d10, metalness: 0.35, roughness: 0.58 }),
+    gold: std({ color: 0xdba238, metalness: 1, roughness: 0.25, envMapIntensity: 1.5 }),
+    red: coat({ color: 0xb30d12, metalness: 0.35, roughness: 0.35, envMapIntensity: 1.2 }),
+    steel: std({ color: 0x8d939e, metalness: 1, roughness: 0.36 }),
+    frame: std({ color: 0x14161a, metalness: 0.85, roughness: 0.55 }),
+    chrome: std({ color: 0xe6e9ee, metalness: 1, roughness: 0.1 }),
+    rubber: std({ color: 0x08080a, metalness: 0, roughness: 0.8 }),
+    visor: std({ color: 0xffb53a, metalness: 1, roughness: 0.06, envMapIntensity: 1.8 }),
+    paint: std({ color: 0xe8e6df, metalness: 0, roughness: 0.5 }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xffc24a }),
+    lampRed: new THREE.MeshBasicMaterial({ color: 0xff2a2a }),
+    lampRain: new THREE.MeshBasicMaterial({ color: 0xff2a2a }),
+    lampGreen: new THREE.MeshBasicMaterial({ color: 0x7dff3a })
   };
-  const part = (parent, mat, dims, opts = {}, at = [0, 0, 0]) => {
-    const geo = shell(dims[0], dims[1], dims[2], opts);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(at[0], at[1], at[2]);
-    parent.add(m);
-    const outline = new THREE.Mesh(geo, ink);
-    outline.position.copy(m.position);
-    parent.add(outline);
-    return m;
-  };
+}
 
-  // The runner faces -Z. Its right side is +X.
+/* ---------- exhaust ---------- */
+
+const flameMaterial = new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  uniforms: { uCore: { value: 0 } },
+  vertexShader: `
+    varying float vAlong;
+    void main() {
+      vAlong = uv.y;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform float uCore;
+    varying float vAlong;
+    void main() {
+      vec3 hot = mix(vec3(1.0, 0.62, 0.16), vec3(1.0, 0.97, 0.86), uCore);
+      vec3 cool = mix(vec3(1.0, 0.25, 0.05), vec3(1.0, 0.8, 0.4), uCore);
+      float a = pow(1.0 - vAlong, 1.4) * mix(0.8, 1.0, uCore);
+      gl_FragColor = vec4(mix(hot, cool, vAlong), a);
+    }`
+});
+const flameCore = flameMaterial.clone();
+flameCore.uniforms.uCore.value = 1;
+const lathe = (pts) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 14);
+const flameOuterGeo = lathe([[0.085, 0], [0.105, -0.14], [0.09, -0.4], [0.05, -0.85], [0.001, -1.3]]);
+const flameInnerGeo = lathe([[0.05, 0], [0.058, -0.1], [0.04, -0.34], [0.001, -0.75]]);
+
+/* ---------- blades ---------- */
+
+/* A blade's attitude from the way its span points and roughly where its trailing edge points. */
+function attitude(span, trail) {
+  const x = new THREE.Vector3(...span).normalize();
+  const y = new THREE.Vector3(...trail).cross(x).normalize();
+  const z = new THREE.Vector3().crossVectors(x, y);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+const BLADES = {
+  A: { fold: attitude([0.14, -0.78, 0.6], [0, 0.6, 0.8]), open: attitude([0.5, 0.36, 0.79], [0.1, -0.86, 0.5]) },
+  B: { fold: attitude([0.2, -0.6, 0.78], [0, 0.79, 0.61]), open: attitude([0.56, -0.2, 0.8], [0.1, -0.9, 0.42]) }
+};
+
+/* ---------- the mech ---------- */
+
+/* renderer is needed once, to bake the studio reflections. tint is the page's background. */
+export function createMech({ renderer, tint = 0x2260d9 } = {}) {
   const root = new THREE.Group();
-  const hips = node(root, 0, 2.1, 0);
-  const pelvis = node(hips);
-  part(pelvis, P.armour, [0.4, 0.23, 0.3], { e1: 0.42, e2: 0.5 });
-  part(pelvis, P.frame, [0.2, 0.2, 0.26], { e1: 0.7, e2: 0.7 }, [0, -0.2, 0.02]);
-
-  const spine = node(pelvis, 0, 0.2, 0);
-  part(spine, P.frame, [0.26, 0.3, 0.22], { e1: 0.85, e2: 0.8 }, [0, 0.24, 0]);
-
-  const chest = node(spine, 0, 0.58, 0);
-  part(chest, P.armour, [0.56, 0.4, 0.36], { e1: 0.36, e2: 0.44, taper: 0.24 }, [0, 0.3, 0]);
-  // intake block on the upper back, two short ducts, and a tail-light bar across it
-  part(chest, P.frame, [0.33, 0.33, 0.17], { e1: 0.42, e2: 0.45 }, [0, 0.34, 0.44]);
-  part(chest, P.orange, [0.1, 0.24, 0.1], { e1: 0.7, e2: 1 }, [-0.17, 0.1, 0.6]);
-  part(chest, P.orange, [0.1, 0.24, 0.1], { e1: 0.7, e2: 1 }, [0.17, 0.1, 0.6]);
-  part(chest, P.red, [0.27, 0.035, 0.04], { e1: 0.5, e2: 0.4 }, [0, 0.52, 0.595]);
-
-  const neck = node(chest, 0, 0.72, -0.02);
-  part(neck, P.joint, [0.13, 0.13, 0.13], {}, [0, 0.02, 0]);
-  const head = node(neck, 0, 0.14, 0);
-  // smooth aero helmet, longer behind than in front, with one sensor band
-  part(head, P.armour, [0.21, 0.25, 0.3], { e1: 0.95, e2: 0.9, taper: -0.08 }, [0, 0.2, 0.05]);
-  part(head, P.frame, [0.15, 0.1, 0.15], { e1: 0.7, e2: 0.75 }, [0, 0.02, -0.1]);
-  part(head, P.green, [0.178, 0.052, 0.13], { e1: 0.5, e2: 0.8 }, [0, 0.2, -0.14]);
-
-  const makeArm = (sx) => {
-    const shoulder = node(chest, sx * 0.68, 0.46, 0);
-    part(shoulder, P.orange, [0.27, 0.23, 0.3], { e1: 0.36, e2: 0.44, taper: -0.12 }, [sx * 0.05, 0.04, 0]);
-    const upper = node(shoulder, sx * 0.05, -0.05, 0);
-    part(upper, P.frame, [0.14, 0.36, 0.15], { e1: 0.85, e2: 0.9 }, [0, -0.38, 0]);
-    const elbow = node(upper, 0, -0.74, 0);
-    part(elbow, P.joint, [0.13, 0.13, 0.13]);
-    part(elbow, P.armour, [0.16, 0.37, 0.17], { e1: 0.4, e2: 0.48, taper: -0.2 }, [0, -0.38, 0]);
-    part(elbow, P.green, [0.03, 0.1, 0.045], { e1: 0.6, e2: 0.6 }, [sx * 0.155, -0.3, 0]);
-    part(elbow, P.frame, [0.11, 0.14, 0.12], { e1: 0.65, e2: 0.7 }, [0, -0.84, 0]);
-    return { upper, elbow };
-  };
-  const armL = makeArm(-1);
-  const armR = makeArm(1);
-
-  const makeLeg = (sx) => {
-    const hip = node(hips, sx * 0.27, -0.12, 0);
-    part(hip, P.joint, [0.19, 0.19, 0.19]);
-    part(hip, P.armour, [0.22, 0.5, 0.24], { e1: 0.46, e2: 0.52, taper: 0.22 }, [0, -0.5, 0]);
-    const knee = node(hip, 0, -0.98, 0);
-    part(knee, P.joint, [0.17, 0.17, 0.17]);
-    part(knee, P.orange, [0.13, 0.15, 0.1], { e1: 0.4, e2: 0.5 }, [0, 0.02, -0.14]);
-    part(knee, P.armour, [0.2, 0.52, 0.23], { e1: 0.4, e2: 0.48, taper: -0.28 }, [0, -0.52, 0.01]);
-    // brake strip down the back of the calf
-    part(knee, P.red, [0.035, 0.2, 0.04], { e1: 0.5, e2: 0.5 }, [0, -0.62, 0.262]);
-    const ankle = node(knee, 0, -1.02, 0);
-    part(ankle, P.joint, [0.12, 0.12, 0.12]);
-    part(ankle, P.frame, [0.15, 0.1, 0.36], { e1: 0.42, e2: 0.6 }, [0, -0.12, -0.14]);
-    const toe = node(ankle, 0, -0.22, -0.5);
-    const heel = node(ankle, 0, -0.22, 0.22);
-    return { hip, knee, ankle, toe, heel };
-  };
-  const legL = makeLeg(-1);
-  const legR = makeLeg(1);
-
-  const SCALE = 0.9;
   root.scale.setScalar(SCALE);
+  const tintColor = new THREE.Color(tint);
+  let P = paints(studio(renderer, tintColor));
 
+  let rig = null;            // built when the model arrives
+  let s = 1.2;               // stride phase, 2*PI per two steps
+  let go = 0;                // 0 on the blocks, 1 at full sprint
+  let deploy = 0;            // 0 blades folded, 1 spread
+  let flick = 1;
+  let clock = 0;
+  let blink = 0;
   const v = new THREE.Vector3();
-  let s = 1.2;          // stride phase, 2*PI per two steps
-  let go = 0;           // 0 on the blocks, 1 at full sprint
-  let drawn = null;     // key of the drawing currently on screen
-  let drawnIndex = 0;
+  const q = new THREE.Quaternion();
+  const stride = { height: 2.4 };
+
+  function assemble(gltf) {
+    // The file holds meshes, plus empties that say where things are: at_<bone> is a bone's
+    // pivot and mk_<name> a marker. Each mesh is moved so its bone's pivot is the origin.
+    const src = {};
+    const spot = {};
+    for (const n of gltf.scene.children) {
+      if (n.name.startsWith("at_")) spot[n.name.slice(3)] = n.position.clone();
+      else if (n.name.startsWith("mk_")) spot[n.name] = n.position.clone();
+      else src[n.name] = n;
+    }
+    const at = (name) => spot[name];
+    const from = (name, parent) => at(name).clone().sub(at(parent));
+    for (const [name, n] of Object.entries(src)) {
+      const left = name.startsWith("decal_") && name.endsWith("_L");
+      const pivot = at(name.replace("decal_", "").replace(/_L$/, "_R")).clone();
+      if (left) pivot.x *= -1;
+      n.position.sub(pivot);
+    }
+    const bone = (parent, offset) => {
+      const g = new THREE.Group();
+      if (offset) g.position.copy(offset);
+      parent.add(g);
+      return g;
+    };
+    const dress = (o, left) => o.traverse((m) => {
+      if (!m.isMesh) return;
+      const name = left && m.material.name === "lampGreen" ? "lampRed" : m.material.name;
+      m.material = P[name] || m.material;
+      m.userData.paint = name;
+      m.frustumCulled = false;
+    });
+    /* Put a model part on a bone. The left side reuses the right side's mesh, mirrored. */
+    const hang = (b, name, left = false) => {
+      const part = left ? src[name].clone(true) : src[name];
+      dress(part, left);
+      if (left) {
+        const flip = new THREE.Group();
+        flip.scale.x = -1;
+        flip.add(part);
+        b.add(flip);
+      } else b.add(part);
+      const letters = src["decal_" + (left ? name.replace("_R", "_L") : name)];
+      if (letters) {
+        dress(letters, false);
+        b.add(letters);
+      }
+      return b;
+    };
+
+    const hips = bone(root, at("pelvis"));
+    const pelvis = hang(bone(hips), "pelvis");
+    const spine = hang(bone(pelvis, from("spine", "pelvis")), "spine");
+    const chest = hang(bone(spine, from("chest", "spine")), "chest");
+    const neck = hang(bone(chest, from("neck", "chest")), "neck");
+    const head = hang(bone(neck, from("head", "neck")), "head");
+
+    const flames = [];
+    const flame = (parent, at, tilt, size, boostOnly) => {
+      const g = bone(parent, at);
+      g.rotation.x = tilt;
+      const f = new THREE.Group();
+      f.add(new THREE.Mesh(flameOuterGeo, flameMaterial), new THREE.Mesh(flameInnerGeo, flameCore));
+      f.children.forEach((m) => { m.renderOrder = 4; m.frustumCulled = false; });
+      g.add(f);
+      flames.push({ node: f, size, boostOnly });
+      return g;
+    };
+
+    const side = (sx) => {
+      const left = sx < 0;
+      const m = (p) => new THREE.Vector3(p.x * sx, p.y, p.z);
+      const shoulder = hang(bone(chest, m(from("shoulder_R", "chest"))), "shoulder_R", left);
+      const upper = hang(bone(shoulder, m(from("upper_R", "shoulder_R"))), "upper_R", left);
+      const elbow = hang(bone(upper, m(from("elbow_R", "upper_R"))), "elbow_R", left);
+      const hip = hang(bone(hips, m(from("hip_R", "pelvis"))), "hip_R", left);
+      const knee = hang(bone(hip, m(from("knee_R", "hip_R"))), "knee_R", left);
+      const ankle = hang(bone(knee, m(from("ankle_R", "knee_R"))), "ankle_R", left);
+      const toe = bone(ankle, m(from("mk_toe_R", "ankle_R")));
+      const heel = bone(ankle, m(from("mk_heel_R", "ankle_R")));
+      const blades = ["A", "B"].map((k) => {
+        const b = hang(bone(chest, m(from(`wing${k}_R`, "chest"))), `wing${k}_R`, left);
+        return { node: b, tip: bone(b, m(from(`mk_tip${k}_R`, `wing${k}_R`))), ...BLADES[k], left };
+      });
+      flame(chest, m(from("mk_flameMain_R", "chest")), -0.85, 1, false);
+      const calf = flame(knee, m(from("mk_flameCalf_R", "knee_R")), -0.5, 0.7, true);
+      return { shoulder, upper, elbow, hip, knee, ankle, toe, heel, blades, calf };
+    };
+    const R = side(1);
+    const L = side(-1);
+    rig = { hips, pelvis, spine, chest, neck, head, L, R, flames, rest: at("pelvis").y };
+
+    // measure the stride once: the tallest hip height any moment of the cycle needs
+    let top = 0;
+    for (let i = 0; i < 64; i++) {
+      pose((i / 64) * Math.PI * 2, 1);
+      top = Math.max(top, hipHeightFor());
+    }
+    stride.height = top;
+    setBlades(0);
+    pose(s, ease(go));
+  }
 
   const kneeAt = (ph) => 0.28 + 1.8 * Math.pow(0.5 + 0.5 * Math.cos(ph - 0.15), 2.2);
   const hipAt = (ph) => 0.1 + 1.02 * Math.sin(ph);
@@ -328,23 +284,23 @@ export function createMech() {
 
   /* Hip height that puts the lowest foot marker exactly on the floor in the current pose. */
   function hipHeightFor() {
-    hips.position.y = 2.1;
+    const { hips, L, R, rest } = rig;
+    hips.position.y = rest;
     root.updateMatrixWorld(true);
     let low = Infinity;
-    for (const m of [legL.toe, legL.heel, legR.toe, legR.heel]) low = Math.min(low, m.getWorldPosition(v).y);
-    return 2.1 - (low - root.position.y) / SCALE;
+    for (const m of [L.toe, L.heel, R.toe, R.heel]) low = Math.min(low, m.getWorldPosition(v).y);
+    return rest - (low - root.position.y) / SCALE;
   }
-
-  const stride = { height: 2.0 };
 
   /* Set every joint for stride phase ph and launch blend g. */
   function pose(ph, g) {
+    const { hips, pelvis, spine, chest, neck, head, L, R } = rig;
     const sl = ph;
     const sr = ph + Math.PI;
 
     // crouch on the blocks, left leg forward
-    poseLeg(legL, sl, { hip: 1.25, knee: 1.95, ankle: 0.1 }, g);
-    poseLeg(legR, sr, { hip: 0.25, knee: 1.5, ankle: -0.35 }, g);
+    poseLeg(L, sl, { hip: 1.25, knee: 1.95, ankle: 0.1 }, g);
+    poseLeg(R, sr, { hip: 0.25, knee: 1.5, ankle: -0.35 }, g);
 
     pelvis.rotation.x = -lerp(0.62, 0.2, g);
     pelvis.rotation.y = -0.12 * Math.sin(sl) * g;
@@ -354,12 +310,12 @@ export function createMech() {
     neck.rotation.x = lerp(0.72, 0.34, g);
     head.rotation.y = -0.16 * Math.sin(sl) * g;
 
-    armL.upper.rotation.x = lerp(-0.7, 0.22 + 0.82 * Math.sin(sr), g);
-    armR.upper.rotation.x = lerp(0.95, 0.22 + 0.82 * Math.sin(sl), g);
-    armL.upper.rotation.z = -0.13;
-    armR.upper.rotation.z = 0.13;
-    armL.elbow.rotation.x = lerp(0.7, 1.18 + 0.34 * Math.sin(sr + 0.4), g);
-    armR.elbow.rotation.x = lerp(1.3, 1.18 + 0.34 * Math.sin(sl + 0.4), g);
+    L.upper.rotation.x = lerp(-0.7, 0.22 + 0.82 * Math.sin(sr), g);
+    R.upper.rotation.x = lerp(0.95, 0.22 + 0.82 * Math.sin(sl), g);
+    L.upper.rotation.z = -0.16;
+    R.upper.rotation.z = 0.16;
+    L.elbow.rotation.x = lerp(0.7, 1.18 + 0.34 * Math.sin(sr + 0.4), g);
+    R.elbow.rotation.x = lerp(1.3, 1.18 + 0.34 * Math.sin(sl + 0.4), g);
 
     // In the sprint the hips hold a near-constant height, set so the feet meet the floor
     // only at full reach. On the blocks the feet are planted.
@@ -368,64 +324,97 @@ export function createMech() {
     hips.position.y = Math.max(needed, lerp(0, cruise, g));
   }
 
-  // Measure the stride once: the tallest hip height any drawing needs.
-  {
-    let top = 0;
-    for (let i = 0; i < 64; i++) {
-      pose((i / 64) * Math.PI * 2, 1);
-      top = Math.max(top, hipHeightFor());
+  function setBlades(e) {
+    for (const part of [rig.L, rig.R]) {
+      for (const b of part.blades) {
+        q.copy(b.fold).slerp(b.open, e);
+        if (b.left) b.node.quaternion.set(q.x, -q.y, -q.z, q.w);
+        else b.node.quaternion.copy(q);
+      }
     }
-    stride.height = top;
   }
 
   /* Advance the cycle. dt in seconds. cadence scales stride rate. launch is the target
-     for the blend from the blocks to the sprint. Pass phase to drive the cycle by hand.
-     A new drawing is posed only when the cycle reaches the next of its eight positions,
-     so the figure holds each drawing the way cel animation does.
-     Returns "L" or "R" on the drawing where that foot lands, otherwise null. */
-  function update(dt, { cadence = 1, launch = 1, phase = null } = {}) {
+     for the blend from the blocks to the sprint. boost, 0 to 1, spreads the blades and
+     lengthens the exhaust. Pass phase to drive the cycle by hand, and still to hold the
+     exhaust steady. Returns "L" or "R" on the frame that foot lands, otherwise null. */
+  function update(dt, { cadence = 1, launch = 1, phase = null, boost = 0, still = false } = {}) {
+    if (!rig) return null;
     go += (launch - go) * (1 - Math.exp(-dt * (launch > go ? 5.5 : 9)));
     if (Math.abs(launch - go) < 0.004) go = launch;
-    const g = go * go * (3 - 2 * go);
+    const g = ease(go);
+    const before = s;
     if (phase !== null) s = phase;
     else s += dt * RATE * cadence * g;
 
-    const index = Math.floor(s / STEP);
-    const blend = Math.round(g * 5) / 5;
-    const key = `${index}|${blend}`;
-    if (key === drawn) return null;
-    const stepped = drawn !== null && index !== drawnIndex;
-    drawn = key;
-    drawnIndex = index;
-    pose(index * STEP, blend);
-    if (!stepped || blend < 0.8) return null;
-    const k = ((index % DRAWINGS) + DRAWINGS) % DRAWINGS;
-    return k === 4 ? "L" : k === 0 ? "R" : null;
+    // blades: quick to open, slow to fold, and never quite shut at a sprint
+    const want = Math.max(boost, 0.14 * g);
+    deploy += (want - deploy) * (1 - Math.exp(-dt * (want > deploy ? 7 : 2.2)));
+    if (Math.abs(want - deploy) < 0.002) deploy = want;
+    setBlades(ease(deploy));
+
+    clock += dt;
+    if (clock >= 1 / 24) {
+      clock %= 1 / 24;
+      if (!still) flick = 0.82 + Math.random() * 0.36;
+    }
+    // the rain light on the back flashes while the mech is at speed, as a race car's does
+    blink = (blink + dt * 4) % 1;
+    P.lampRain.color.setHex(still || g < 0.5 || blink < 0.5 ? 0xff2a2a : 0x3a0606);
+    for (const f of rig.flames) {
+      const power = f.boostOnly ? Math.max(0, deploy - 0.3) / 0.7 : 0.3 + 0.7 * deploy;
+      const len = f.size * power * (0.3 + 0.7 * g) * (still ? 1 : flick);
+      f.node.visible = len > 0.03;
+      f.node.scale.set(f.size * (0.9 + 0.5 * deploy), len * 1.5, f.size * (0.9 + 0.5 * deploy));
+    }
+
+    pose(s, g);
+    if (phase !== null || g < 0.8) return null;
+    const a = Math.floor(before / Math.PI);
+    const b = Math.floor(s / Math.PI);
+    if (a === b) return null;
+    return ((b % 2) + 2) % 2 === 1 ? "L" : "R";
   }
 
   /* World position of a foot, for dust. */
   function foot(side, target) {
+    if (!rig) return target.copy(root.position);
     root.updateMatrixWorld(true);
-    return (side === "L" ? legL : legR).toe.getWorldPosition(target);
+    return (side === "L" ? rig.L : rig.R).toe.getWorldPosition(target);
   }
 
-  /* pxPerUnit: pixels one world unit covers at distance 1. dpr: device pixel ratio. */
-  function setView(pxPerUnit, dpr) {
-    ink.uniforms.uPx.value = pxPerUnit;
-    ink.uniforms.uClamp.value.set(1.4 * dpr, 5.5 * dpr);
-    shared.uWidth.value = 1.1 * dpr;
-    shared.uCell.value = 5 * dpr;
-    shared.uGrainPx.value = dpr;
+  /* World positions that arcs can jump from: the blade tips and the calf nozzles.
+     Fills out and returns how many it wrote. */
+  function anchors(out) {
+    if (!rig) return 0;
+    root.updateMatrixWorld(true);
+    let n = 0;
+    for (const part of [rig.L, rig.R]) {
+      for (const b of part.blades) b.tip.getWorldPosition(out[n++]);
+      part.calf.getWorldPosition(out[n++]);
+    }
+    return n;
+  }
+
+  /* Re-bake the reflections when the page's background colour changes. */
+  function setTint(hex) {
+    if (tintColor.getHex() === new THREE.Color(hex).getHex()) return;
+    tintColor.set(hex);
+    const old = P.armour.envMap;
+    const envMap = studio(renderer, tintColor);
+    for (const m of Object.values(P)) if (m.envMap) { m.envMap = envMap; m.needsUpdate = true; }
+    old.dispose();
   }
 
   function reset() {
     go = 0;
     s = 1.2;
-    drawn = null;
-    drawnIndex = Math.floor(s / STEP);
-    pose(drawnIndex * STEP, 0);
+    deploy = 0;
+    if (rig) { setBlades(0); pose(s, 0); }
   }
 
-  reset();
-  return { root, update, foot, setView, reset };
+  const ready = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL).then(assemble);
+  ready.catch((e) => console.error("The mech model did not load.", e));
+
+  return { root, update, foot, anchors, anchorCount: 6, setTint, reset, ready, get deploy() { return deploy; } };
 }

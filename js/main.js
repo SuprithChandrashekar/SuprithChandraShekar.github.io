@@ -95,14 +95,18 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
   const rig = createRig(camera);
 
-  const mech = createMech();
+  const mech = createMech({ renderer, tint: bgHex });
   scene.add(mech.root);
   const fx = createFx({ scene });
   const world = createWorld({ scene, renderer, content: SITE, lite });
 
   let transparent = null;
+  let tintTimer = 0;
   onBgChange = (hex, ink) => {
     bg.set(hex);
+    // the mech's paint reflects the page colour. Re-bake it once the picker settles
+    clearTimeout(tintTimer);
+    tintTimer = setTimeout(() => mech.setTint(hex), 160);
     scene.fog.color.copy(bg);
     world.setInk(ink);
     fx.setInk(ink);
@@ -116,7 +120,6 @@ async function boot() {
     const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     rig.resize(w, h);
-    mech.setView(renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), renderer.getPixelRatio());
     world.layoutFinale(camera);
     layoutTitle();
   };
@@ -136,6 +139,8 @@ async function boot() {
   let lapStart = null;
   let lapEnd = null;
   let kmh = 0;
+  let kick = 0;
+  const arcPoints = Array.from({ length: mech.anchorCount }, () => new THREE.Vector3());
   const runner = new THREE.Vector3();
   const footPos = new THREE.Vector3();
   const centre = new THREE.Vector3();
@@ -158,7 +163,7 @@ async function boot() {
   };
 
   const go = () => {
-    if (launch === 0 && !reduced && !still) fx.launch();
+    if (launch === 0 && !reduced && !still) { fx.launch(); kick = 1; }
     launch = 1;
     lapStart = performance.now();
     lapEnd = null;
@@ -239,9 +244,13 @@ async function boot() {
 
     runner.set(0, 0, -p * LENGTH);
     mech.root.position.copy(runner);
+    // a hard scroll, or the launch off the blocks, spreads the blades and opens the throttle
+    kick = Math.max(0, kick - dt / 1.6);
+    const boost = reduced ? 0 : Math.min(1, Math.max((speed - 0.22) / 0.5, kick, 0));
     const landed = mech.update(dt, {
       cadence: 1 + speed * 0.4,
       launch,
+      boost,
       phase: reduced ? p * LENGTH * 0.9 + 1.2 : null
     });
     if (landed && !reduced && p < 0.985) fx.strike(mech.foot(landed, footPos));
@@ -251,7 +260,14 @@ async function boot() {
 
     // focus lines gather on the runner, wherever the camera has put it
     centre.set(runner.x, runner.y + 1.7, runner.z).project(camera);
-    fx.update(dt, { speed: reduced ? 0 : speed, centre, aspect: camera.aspect, belt: reduced ? 0 : 24 * launch });
+    const flatOut = Math.max(0, mech.deploy - 0.75) * 4;
+    fx.update(dt, {
+      speed: reduced ? 0 : speed,
+      centre,
+      aspect: camera.aspect,
+      belt: reduced ? 0 : 24 * launch,
+      arcs: flatOut > 0 ? { points: arcPoints, count: mech.anchors(arcPoints), power: flatOut, origin: runner } : null
+    });
 
     setTransparent(p < 0.09);
     renderer.render(scene, camera);
