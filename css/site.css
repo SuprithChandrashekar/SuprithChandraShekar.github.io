@@ -363,7 +363,8 @@ body {
 .fit-bar button { border: 0; border-left: 1px solid var(--grey-line); padding: 0 14px; }
 .fit-body { padding: 12px 14px 14px; }
 .fit-name { margin: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
-.fit-meta { margin: 2px 0 10px; color: var(--grey-text); }
+.fit-meta { margin: 2px 0 8px; color: var(--grey-text); }
+.fit-meta:empty { display: none; }
 .fit-row { display: flex; align-items: center; gap: 6px; min-height: 34px; margin-bottom: 6px; }
 .fit-row > span, .fit-row > label { flex: 0 0 64px; color: var(--grey-text); }
 .fit-row output { flex: 1; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -388,9 +389,10 @@ body {
   background: #101010; color: var(--white); border: 1px solid var(--grey-line);
   font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; tab-size: 2;
 }
-.fit-actions { margin: 8px 0 0; }
+.fit-actions { margin: 2px 0 8px; }
 .fit-open { margin-bottom: 10px; }
-.fit-note { margin: 10px 0 0; color: var(--grey-text); }
+/* what the page has to say about the model sits at the top, where it is read first */
+.fit-note { margin: 6px 0 10px; }
 .fit-note:empty { display: none; }
 
 .drop-veil {
@@ -537,6 +539,13 @@ html.no-gl .fit, html.no-gl .drop-veil { display: none; }
   .tel:first-child { display: none; }
   .cue { display: none; }
   .tel { border-right: 0; }
+  /* on a narrow screen the panel is a card under the bar, so the runner stays in view below it.
+     It keeps a gap at each side: a solid strip the full width of the scene makes some
+     browsers stop drawing the scene beneath it. */
+  .fit {
+    left: 8px; right: 8px; top: calc(var(--nav-h) + 8px); width: auto;
+    max-height: 40vh; max-height: 40dvh;
+  }
 }
 @media (max-width: 420px) {
   .tower-id .code { padding: 0 10px; font-size: 15px; }

@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { SITE } from "./content.js";
 import { HeroTitle } from "./halftone.js";
 import { createMech } from "./mech.js";
-import { createModelRunner, runnerSpec, RUNNER_DEFAULTS, MODEL_TYPES } from "./model.js";
+import { createModelRunner, runnerSpec, baseName, clean, RUNNER_DEFAULTS, TYPES_TEXT } from "./model.js";
 import { createFitPanel, watchDrops } from "./fit.js";
 import { createWorld, LENGTH } from "./world.js";
 import { createRig } from "./rig.js";
@@ -99,8 +99,7 @@ async function boot() {
 
   /* The runner is the built-in mech, or any model named in js/content.js, named in the page
      address, or dropped on the page. If a model cannot be loaded the mech takes its place. */
-  const types = MODEL_TYPES.map((t) => "." + t).join(", ");
-  const dropHint = `Drop a model file anywhere on this page, or open one, to try it as the runner: ${types}. A zip or a folder works too.`;
+  const dropHint = `Drop a model file anywhere on this page, or open one, to try it as the runner: ${TYPES_TEXT}. A zip or a folder works too.`;
   let mech = null;
   const panel = createFitPanel({
     onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
@@ -108,26 +107,40 @@ async function boot() {
   });
   function useRunner(spec, files = null, show = false) {
     const builtIn = spec.model === "apex" && !files;
-    const next = builtIn
-      ? createMech({ renderer, tint: bgHex })
-      : createModelRunner({ renderer, tint: bgHex, spec, files });
+    const title = files ? files.main.name : baseName(clean(spec.model));
+    // only a message written for the panel is shown in it, never a raw error
+    const reason = (err) => `${err && err.told ? err.message : "This file could not be read as a model."} The mech is running in its place.`;
+    let next;
+    try {
+      next = builtIn
+        ? createMech({ renderer, tint: bgHex })
+        : createModelRunner({ renderer, tint: bgHex, spec, files });
+    } catch (err) {
+      console.error(err);
+      if (builtIn) throw err;
+      if (!mech || typeof mech.apply === "function") useRunner({ ...RUNNER_DEFAULTS });
+      if (show) panel.tell(title, reason(err));
+      return;
+    }
     if (mech) {
       scene.remove(mech.root);
       mech.dispose();
     }
     mech = next;
     scene.add(next.root);
-    if (show && !builtIn) panel.tell(files ? files.main.name : spec.model, "Loading.");
+    if (show && !builtIn) panel.tell(title, "Loading.");
     next.ready.then(() => {
       if (mech !== next || !show) return;
       if (builtIn) panel.tell("Apex, the built-in mech", dropHint);
       else panel.show(next);
     }, (err) => {
-      console.error(err);
       if (mech !== next || builtIn) return;
+      // the reason always reaches the console, for whoever set the model up
+      if (err && err.told) console.warn(`The runner model was not used. ${err.message}`);
+      else console.error(err);
       useRunner({ ...RUNNER_DEFAULTS });
       // a visitor is not told about a broken model, only someone who has the panel open
-      if (show) panel.tell(files ? files.main.name : spec.model, `${err.message || "This file could not be read as a model."} The mech is running in its place.`);
+      if (show) panel.tell(title, reason(err));
     });
   }
   useRunner(runnerSpec(SITE.runner, params), null, params.has("fit"));
@@ -137,6 +150,18 @@ async function boot() {
   });
   const fx = createFx({ scene });
   const world = createWorld({ scene, renderer, content: SITE, lite });
+
+  // A phone under memory pressure, or a driver restart, can take the graphics context away
+  // and hand it back empty. Textures and shapes are sent again without help. The baked
+  // reflections are not, and without them the runner and the dials come back black.
+  canvas.addEventListener("webglcontextrestored", () => {
+    try {
+      mech.setTint(bgHex, true);
+      world.rebake();
+    } catch (err) {
+      console.error(err);
+    }
+  });
 
   let transparent = null;
   let tintTimer = 0;

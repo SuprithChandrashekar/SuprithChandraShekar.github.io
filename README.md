@@ -41,7 +41,7 @@ js/rig.js               camera path, keyed to scroll position
 js/textures.js          canvas painters for cards, HUD plates, dial plates, glass
 js/halftone.js          halftone type sampler, hero title painter
 js/ui.js                navbar, start lights, INFO sheet, colour picker, telemetry
-vendor/                 three.js r187 and its loaders, minified ES modules
+vendor/                 three.js r187 and its loaders, minified ES modules, and the Draco and Basis decoders
 assets/mech/apex.glb    the mech's model, compressed
 assets/models/          models to use as the runner. dummy.glb is a sample
 tools/blender/          the Blender scripts that build the mech and the sample
@@ -72,18 +72,33 @@ There is a sample to look at: open the page with `?model=assets/models/dummy.glb
 
 | File | Notes |
 |---|---|
-| `.glb`, `.gltf` | Draco and meshopt compression are read. A `.gltf` needs its `.bin` and textures beside it. |
-| `.fbx` | Mixamo downloads work as they come. |
-| `.obj` | With its `.mtl` if there is one. No animation. |
-| `.vrm` | Read as the `.glb` it is. Toon shading and expressions are not applied. |
+| `.glb`, `.gltf` | Draco and meshopt compression and KTX2 textures are read. A `.gltf` needs its `.bin` and textures beside it. |
+| `.fbx` | Mixamo downloads work as they come. FBX from before 2011 is too old. |
+| `.obj` | With its `.mtl` if there is one, wherever the `.mtl` sits. No animation. |
+| `.vrm` | Read as the `.glb` it is, and its own list of bones is used. Toon shading and expressions are not applied. |
+| `.dae` | Collada, with skeleton and animation. |
+| `.stl`, `.ply` | One bare shape, so it glides. A `.ply` of loose points is shown as points. |
 
-Not read: KTX2 textures, `.dae`, `.stl`, `.blend`. Open those in Blender and export glTF 2.0.
+Not read: `.blend`, `.usdz`, `.3ds` and the rest. Drop one and the panel says so. Open it in Blender and export glTF 2.0.
+
+A plain `.glb` needs nothing extra. The readers for the other formats are fetched only when a model needs them.
+
+### What a drop is allowed to do
+
+- A dropped model is read in the browser. Nothing is uploaded, and nothing it refers to is fetched from another site.
+- Drop a folder or a zip and the folders inside are kept, so two textures with the same name in different folders stay apart.
+- If the model needs a file that was not dropped, the panel names it. A missing texture leaves that surface plain. A missing `.bin` stops the load.
+- A zip may be up to 400 MB and unpack to 800 MB. Only model files, textures and buffers are unpacked. A dropped folder may hold 4,000 files.
+- A load that has not finished after a minute is given up on, with two seconds more for each megabyte of a dropped file.
+- A file that cannot be used never breaks the page. The panel says why in plain words and the mech runs.
 
 ### How it moves
 
-- A file with animation plays one clip as the run and another as the stance on the start blocks. It looks for clips named run, sprint or jog, then walk, then takes the first. Pick others in the panel.
+- A figure is turned to face down the runway by reading where its left and right bones sit, so a file that faces backwards or sideways still runs forwards. `yaw` turns it further.
+- A file with animation plays one clip as the run and another as the stance on the start blocks. It looks for clips named run, sprint or jog, then walk, then move, then takes the first that is not plainly something else. Pick others in the panel.
 - `inPlace` cancels any forward travel baked into the clip, so the figure runs on the spot and the page moves it.
-- A humanoid skeleton with no animation is run from its bones with the mech's own gait. Mixamo, Unreal, Rigify, VRoid, Biped and DAZ bone names are understood. If a limb bends the wrong way, set `stride: false`.
+- A humanoid skeleton with no animation is run from its bones with the mech's own gait. Mixamo, Unreal, Rigify, VRoid, Biped and DAZ bone names are understood, and a VRM avatar is read whatever its bones are called. If a limb bends the wrong way, set `stride: false`.
+- With "reduce motion" on, a model holds still until the page is scrolled, as the mech does.
 - Anything else glides: a car, a ship, a statue.
 - For a real run on a humanoid, Mixamo is the quick route. Upload the character, pick a run, tick In Place, download FBX.
 
@@ -130,4 +145,4 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 
 ## Credits
 
-Three.js and its loaders, MIT licence, in `vendor/`. The loader bundles include the meshoptimizer decoder by Arseny Kapoulkine and fflate by Arjun Barrett, both MIT. `vendor/draco/` is Google's Draco decoder, Apache 2.0, with its licence beside it. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.
+Three.js and its loaders, MIT licence, in `vendor/`. The loader bundles include the meshoptimizer decoder by Arseny Kapoulkine and fflate by Arjun Barrett, both MIT. `vendor/draco/` is Google's Draco decoder, Apache 2.0, with its licence beside it. `vendor/basis/` is Binomial's Basis Universal transcoder, Apache 2.0, with its licence beside it. `vendor/model-loaders-more.min.js` also carries ktx-parse and zstddec by Don McCurdy, MIT, and inside zstddec a build of Zstandard by Meta, BSD. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.

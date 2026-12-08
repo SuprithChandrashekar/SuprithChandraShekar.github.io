@@ -342,9 +342,10 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
     return n;
   }
 
-  /* Re-bake the reflections when the page's background colour changes. */
-  function setTint(hex) {
-    if (tintColor.getHex() === new THREE.Color(hex).getHex()) return;
+  /* Re-bake the reflections when the page's background colour changes. With again set
+     they are baked even for the same colour, which a restored graphics context needs. */
+  function setTint(hex, again = false) {
+    if (!again && tintColor.getHex() === new THREE.Color(hex).getHex()) return;
     tintColor.set(hex);
     // the bake is a render target. Freeing only its texture would leave the rest on the GPU
     const old = bake;
