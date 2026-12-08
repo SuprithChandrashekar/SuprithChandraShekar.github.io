@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { SITE } from "./content.js";
 import { HeroTitle } from "./halftone.js";
 import { createMech } from "./mech.js";
+import { createModelRunner, runnerSpec, RUNNER_DEFAULTS, MODEL_TYPES } from "./model.js";
+import { createFitPanel, watchDrops } from "./fit.js";
 import { createWorld, LENGTH } from "./world.js";
 import { createRig } from "./rig.js";
 import { createFx } from "./fx.js";
@@ -95,8 +97,44 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
   const rig = createRig(camera);
 
-  const mech = createMech({ renderer, tint: bgHex });
-  scene.add(mech.root);
+  /* The runner is the built-in mech, or any model named in js/content.js, named in the page
+     address, or dropped on the page. If a model cannot be loaded the mech takes its place. */
+  const types = MODEL_TYPES.map((t) => "." + t).join(", ");
+  const dropHint = `Drop a model file anywhere on this page, or open one, to try it as the runner: ${types}. A zip or a folder works too.`;
+  let mech = null;
+  const panel = createFitPanel({
+    onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
+    onApex: () => useRunner({ ...RUNNER_DEFAULTS }, null, true)
+  });
+  function useRunner(spec, files = null, show = false) {
+    const builtIn = spec.model === "apex" && !files;
+    const next = builtIn
+      ? createMech({ renderer, tint: bgHex })
+      : createModelRunner({ renderer, tint: bgHex, spec, files });
+    if (mech) {
+      scene.remove(mech.root);
+      mech.dispose();
+    }
+    mech = next;
+    scene.add(next.root);
+    if (show && !builtIn) panel.tell(files ? files.main.name : spec.model, "Loading.");
+    next.ready.then(() => {
+      if (mech !== next || !show) return;
+      if (builtIn) panel.tell("Apex, the built-in mech", dropHint);
+      else panel.show(next);
+    }, (err) => {
+      console.error(err);
+      if (mech !== next || builtIn) return;
+      useRunner({ ...RUNNER_DEFAULTS });
+      // a visitor is not told about a broken model, only someone who has the panel open
+      if (show) panel.tell(files ? files.main.name : spec.model, `${err.message || "This file could not be read as a model."} The mech is running in its place.`);
+    });
+  }
+  useRunner(runnerSpec(SITE.runner, params), null, params.has("fit"));
+  watchDrops({
+    onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
+    onProblem: (text) => panel.note(text)
+  });
   const fx = createFx({ scene });
   const world = createWorld({ scene, renderer, content: SITE, lite });
 
@@ -104,7 +142,7 @@ async function boot() {
   let tintTimer = 0;
   onBgChange = (hex, ink) => {
     bg.set(hex);
-    // the mech's paint reflects the page colour. Re-bake it once the picker settles
+    // the runner's paint reflects the page colour. Re-bake it once the picker settles
     clearTimeout(tintTimer);
     tintTimer = setTimeout(() => mech.setTint(hex), 160);
     scene.fog.color.copy(bg);
@@ -140,7 +178,7 @@ async function boot() {
   let lapEnd = null;
   let kmh = 0;
   let kick = 0;
-  const arcPoints = Array.from({ length: mech.anchorCount }, () => new THREE.Vector3());
+  const arcPoints = Array.from({ length: 8 }, () => new THREE.Vector3());
   const runner = new THREE.Vector3();
   const footPos = new THREE.Vector3();
   const centre = new THREE.Vector3();
@@ -297,7 +335,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // small handle for debugging from the console
-  window.__run = { get p() { return p; }, renderer, scene, camera, mech };
+  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, useRunner };
 }
 
 boot();

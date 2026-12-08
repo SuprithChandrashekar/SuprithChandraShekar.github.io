@@ -70,6 +70,7 @@ function infoHTML(c) {
     <div class="contact">
       ${c.identity.links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l.href)}>${esc(l.label)}</a>`).join("")}
     </div>
+    ${c.runner && c.runner.credit ? `<p class="credit">${esc(c.runner.credit)}</p>` : ""}
   `;
 }
 

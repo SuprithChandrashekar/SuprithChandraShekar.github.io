@@ -1,4 +1,4 @@
-# The runner's model
+# The mech's model
 
 `build_mech.py` builds the mech in Blender and writes it out for the site. `mechkit.py` holds the modelling helpers it uses. Nothing here runs in the browser. The page only loads the finished file, `assets/mech/apex.glb`.
 
@@ -23,6 +23,14 @@ The last line compresses the file from about 2.6 MB to under 1 MB. `out/apex.ble
 - Lettering is kept in separate `decal_` meshes so the mirrored side still reads the right way round.
 - Empties carry positions the page needs. `at_<bone>` is a bone's pivot. `mk_<name>` is a marker: toe, heel, nozzle, blade tip.
 - Ambient occlusion is baked into the vertex colours at the end of the script. The page multiplies it into the paint and the reflections.
+
+## The sample model
+
+`make_dummy.py` builds `assets/models/dummy.glb`, a crash-test dummy with a skeleton and two clips, Idle and Run. It is there to show what a model needs to carry to run in the runner slot. The main README covers using your own.
+
+```sh
+python make_dummy.py -- ../../assets/models
+```
 
 ## Change the design
 

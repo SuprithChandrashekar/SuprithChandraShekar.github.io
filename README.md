@@ -31,19 +31,73 @@ index.html              page shell, navbar, INFO dialog, import map
 css/site.css            all styling
 js/content.js           all copy and data
 js/main.js              boot, scroll, render loop
-js/mech.js              the runner: loads the model, paints it, runs the sprint cycle
+js/mech.js              the built-in runner: loads the mech, paints it, runs the sprint cycle
+js/model.js             any other runner: loads a model file, fits it, lights it, animates it
+js/fit.js               the model panel, and files dropped on the page
+js/studio.js            the baked studio lighting and finish both runners share
 js/fx.js                focus lines, dust puffs and arcs
 js/world.js             runway, dust, finale letters, the four stations
 js/rig.js               camera path, keyed to scroll position
 js/textures.js          canvas painters for cards, HUD plates, dial plates, glass
 js/halftone.js          halftone type sampler, hero title painter
 js/ui.js                navbar, start lights, INFO sheet, colour picker, telemetry
-vendor/                 three.js r187 and its glTF loader, minified ES modules (MIT)
-assets/mech/apex.glb    the runner's model, compressed
-tools/blender/          the Blender script that builds the model
+vendor/                 three.js r187 and its loaders, minified ES modules
+assets/mech/apex.glb    the mech's model, compressed
+assets/models/          models to use as the runner. dummy.glb is a sample
+tools/blender/          the Blender scripts that build the mech and the sample
 fonts/                  Archivo in three widths (SIL OFL 1.1)
 projects/, assets/      the existing case-study pages, unchanged
 ```
+
+## Run your own model
+
+The runner is a slot. The built-in mech, `apex`, fills it by default. Any model file can take its place.
+
+Try one first. Nothing is saved by this.
+
+1. Open the page with `?fit` on the address. A panel opens on the left.
+2. Drop a model file anywhere on the page, or press Open a model file. A zip or a whole folder works too.
+3. Use the panel to turn it, resize it, lift it and pick its clips.
+4. Press Copy settings.
+
+Then keep it.
+
+1. Put the file, and anything it came with, in `assets/models/`.
+2. Paste the copied settings over the `runner` block in `js/content.js`. Check that `model` points at your file.
+3. Commit and push.
+
+There is a sample to look at: open the page with `?model=assets/models/dummy.glb&fit`.
+
+### What it reads
+
+| File | Notes |
+|---|---|
+| `.glb`, `.gltf` | Draco and meshopt compression are read. A `.gltf` needs its `.bin` and textures beside it. |
+| `.fbx` | Mixamo downloads work as they come. |
+| `.obj` | With its `.mtl` if there is one. No animation. |
+| `.vrm` | Read as the `.glb` it is. Toon shading and expressions are not applied. |
+
+Not read: KTX2 textures, `.dae`, `.stl`, `.blend`. Open those in Blender and export glTF 2.0.
+
+### How it moves
+
+- A file with animation plays one clip as the run and another as the stance on the start blocks. It looks for clips named run, sprint or jog, then walk, then takes the first. Pick others in the panel.
+- `inPlace` cancels any forward travel baked into the clip, so the figure runs on the spot and the page moves it.
+- A humanoid skeleton with no animation is run from its bones with the mech's own gait. Mixamo, Unreal, Rigify, VRoid, Biped and DAZ bone names are understood. If a limb bends the wrong way, set `stride: false`.
+- Anything else glides: a car, a ship, a statue.
+- For a real run on a humanoid, Mixamo is the quick route. Upload the character, pick a run, tick In Place, download FBX.
+
+### Before you publish one
+
+- The site is public. Use models you made, or whose licence allows it. Many free downloads are CC BY and ask for a credit. Put it in `credit` and it shows at the foot of INFO.
+- Keep the file under about 10 MB. GitHub refuses anything over 100 MB. This shrinks most models a great deal:
+
+  ```sh
+  npx @gltf-transform/cli optimize in.glb out.glb --compress meshopt --texture-compress webp --simplify false
+  ```
+
+- A loaded model gets the studio lighting, the dust and the focus lines. The blades, exhaust and arcs belong to the mech.
+- If the file named in `js/content.js` cannot be loaded, the mech runs in its place and the reason is in the browser console.
 
 ## Deploy
 
@@ -60,6 +114,7 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - `#builds`, `#numbers`, `#method`, `#route`, `#finish` open the page at that sector.
 - `?p=0.5` opens at any scroll position between 0 and 1.
 - `?lite` forces the low-memory path used on phones (smaller textures, simpler glass).
+- `?fit` opens the model panel. `?model=assets/models/name.glb` runs that model for one visit. Only files on this site can be named. `yaw`, `tilt`, `height`, `lift`, `speed`, `clip`, `idle`, `inPlace=0` and `stride=0` work on the address too.
 - `?still` turns off easing and the start lights, which helps with screenshots.
 - Double-click the BG COLOR label to go back to `#2260d9`. The chosen colour is kept in `localStorage`.
 
@@ -75,4 +130,4 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 
 ## Credits
 
-Three.js and its glTF loader, MIT licence, in `vendor/`. The loader bundle includes the meshoptimizer decoder by Arseny Kapoulkine, MIT licence. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.
+Three.js and its loaders, MIT licence, in `vendor/`. The loader bundles include the meshoptimizer decoder by Arseny Kapoulkine and fflate by Arjun Barrett, both MIT. `vendor/draco/` is Google's Draco decoder, Apache 2.0, with its licence beside it. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.

@@ -21,6 +21,23 @@ export const SITE = {
     cue: "Scroll to run"
   },
 
+  /* The runner. "apex" is the built-in mech. To run your own model, put its file in
+     assets/models/ and give the path here. Open the page with ?fit on the address to
+     adjust these in the browser and copy the result. The README has the details. */
+  runner: {
+    model: "apex",
+    yaw: 180,        // degrees to turn the model so it faces down the runway
+    tilt: 0,         // degrees to tip it upright, for files that arrive lying down
+    height: 3.2,     // how tall it stands, in world units. The mech is 3.2
+    lift: 0,         // raise or lower it against the floor
+    clip: null,      // name of the run animation. null picks one by its name
+    idle: null,      // name of the standing animation for the start blocks. false for none
+    speed: 1,        // playback rate of the run animation
+    inPlace: true,   // cancel forward travel baked into the animation
+    stride: true,    // if a humanoid has no animation, run it from its skeleton. false makes it glide
+    credit: ""       // shown at the foot of INFO, for models whose licence asks for a credit
+  },
+
   /* The short version, shown at the top of INFO. */
   about: [
     "Every job I've had was the same job in a different building.",
