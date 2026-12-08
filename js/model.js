@@ -1071,6 +1071,8 @@ export function createModelRunner({ renderer, tint = 0x2260d9, spec = {}, files 
 
   return {
     root, update, foot, setTint, reset, ready, apply, dispose,
+    // a model keeps its own colours whatever look the page is in
+    setTrim() {},
     anchors: () => 0, anchorCount: 0,
     get deploy() { return 0; },
     get info() { return info(); }

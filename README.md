@@ -35,6 +35,8 @@ js/mech.js              the built-in runner: loads the mech, paints it, runs the
 js/model.js             any other runner: loads a model file, fits it, lights it, animates it
 js/fit.js               the model panel, and files dropped on the page
 js/studio.js            the baked studio lighting and finish both runners share
+js/audio.js             every sound, made in the browser, and the SOUND switch
+js/mix.js               the sound mixer
 js/fx.js                focus lines, dust puffs and arcs
 js/world.js             runway, dust, finale letters, the four stations
 js/rig.js               camera path, keyed to scroll position
@@ -114,6 +116,28 @@ A plain `.glb` needs nothing extra. The readers for the other formats are fetche
 - A loaded model gets the studio lighting, the dust and the focus lines. The blades, exhaust and arcs belong to the mech.
 - If the file named in `js/content.js` cannot be loaded, the mech runs in its place and the reason is in the browser console.
 
+## Sound
+
+The page is silent until a visitor presses SOUND in the bottom bar. No audio is loaded or started before that. Sound stops when the tab is hidden and is off again on the next visit.
+
+Every sound is made in the browser from oscillators and noise, in `js/audio.js`. There are no audio files.
+
+- Start lights beep over a rising build-up, and the launch is a hit with a rush of air.
+- Footsteps follow the runner's feet. The engine and the air follow the scroll speed, and drop away when the page is left alone.
+- Crossing into a sector rings a chime that climbs sector by sector. The finish is a chord.
+- Buttons, INFO and RESTART have small sounds of their own.
+- A soft music bed in D major fills out as the scroll speeds up and thins when it stops.
+
+The mix is quiet on purpose. A whole run measures about -26 LUFS, where music is usually mastered near -14.
+
+To change it, set the four levels in the `sound` block of `js/content.js`. Each runs from 0 to 1.5, and 0 turns that layer off, so `music: 0` leaves effects only. Open the page with `?mix` to hear each sound by itself, move the levels while it plays, and copy the line to paste in.
+
+## A second look for one audience
+
+The `theme` block in `js/content.js` describes one extra colour scheme: a page colour, a metal for the mech's trim, and a motor whine in place of the engine hum. It is only offered on a link that asks for it by its key. With the block as it ships, that link ends in `?for=austin`. The link opens in that look and shows a switch for it in the bottom bar. Every other visitor gets the house look and no switch.
+
+It is colour and sound only. It carries no company's name, logo or lettering.
+
 ## Deploy
 
 Copy everything into the root of the `suprithchandrashekar.github.io` repo, commit and push to `main`. GitHub Pages serves it as is. `.nojekyll` tells Pages to skip the Jekyll build.
@@ -129,6 +153,8 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - `#builds`, `#numbers`, `#method`, `#route`, `#finish` open the page at that sector.
 - `?p=0.5` opens at any scroll position between 0 and 1.
 - `?lite` forces the low-memory path used on phones (smaller textures, simpler glass).
+- `?mix` opens the sound mixer.
+- `?for=austin` opens in the second look and shows its switch.
 - `?fit` opens the model panel. `?model=assets/models/name.glb` runs that model for one visit. Only files on this site can be named. `yaw`, `tilt`, `height`, `lift`, `speed`, `clip`, `idle`, `inPlace=0` and `stride=0` work on the address too.
 - `?still` turns off easing and the start lights, which helps with screenshots.
 - Double-click the BG COLOR label to go back to `#2260d9`. The chosen colour is kept in `localStorage`.

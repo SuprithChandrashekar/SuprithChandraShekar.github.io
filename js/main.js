@@ -10,6 +10,8 @@ import { createWorld, LENGTH } from "./world.js";
 import { createRig } from "./rig.js";
 import { createFx } from "./fx.js";
 import { createUI } from "./ui.js";
+import { createAudio } from "./audio.js";
+import { createMixPanel } from "./mix.js";
 import { setAnisotropy, setTextureScale } from "./textures.js";
 
 const root = document.documentElement;
@@ -38,8 +40,12 @@ async function boot() {
 
   let bgHex = "#2260d9";
   let onBgChange = null;
+  let onThemeChange = null;
   let jump = () => {};
   let restart = () => {};
+
+  // Sound stays off, with no audio context at all, until the SOUND button is pressed.
+  const audio = createAudio({ levels: SITE.sound, onChange: (on) => ui.setSound(on) });
 
   const ui = createUI({
     content: SITE,
@@ -48,7 +54,10 @@ async function boot() {
     onBg: (hex, ink) => {
       bgHex = hex;
       if (onBgChange) onBgChange(hex, ink);
-    }
+    },
+    onSound: (want) => audio.setOn(want),
+    onLight: (n) => audio.light(n),
+    onTheme: (theme) => { if (onThemeChange) onThemeChange(theme); }
   });
 
   await fontsReady();
@@ -101,6 +110,7 @@ async function boot() {
      address, or dropped on the page. If a model cannot be loaded the mech takes its place. */
   const dropHint = `Drop a model file anywhere on this page, or open one, to try it as the runner: ${TYPES_TEXT}. A zip or a folder works too.`;
   let mech = null;
+  let trim = null;          // the metal the guest look gives the mech, or null for its gold
   const panel = createFitPanel({
     onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
     onApex: () => useRunner({ ...RUNNER_DEFAULTS }, null, true)
@@ -127,12 +137,16 @@ async function boot() {
       mech.dispose();
     }
     mech = next;
+    next.setTrim(trim);
     scene.add(next.root);
     if (show && !builtIn) panel.tell(title, "Loading.");
     next.ready.then(() => {
       if (mech !== next || !show) return;
       if (builtIn) panel.tell("Apex, the built-in mech", dropHint);
-      else panel.show(next);
+      else {
+        panel.show(next);
+        audio.ui("swap");
+      }
     }, (err) => {
       if (mech !== next || builtIn) return;
       // the reason always reaches the console, for whoever set the model up
@@ -140,14 +154,42 @@ async function boot() {
       else console.error(err);
       useRunner({ ...RUNNER_DEFAULTS });
       // a visitor is not told about a broken model, only someone who has the panel open
-      if (show) panel.tell(title, reason(err));
+      if (show) {
+        panel.tell(title, reason(err));
+        audio.ui("error");
+      }
     });
   }
   useRunner(runnerSpec(SITE.runner, params), null, params.has("fit"));
   watchDrops({
     onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
-    onProblem: (text) => panel.note(text)
+    onProblem: (text) => {
+      panel.note(text);
+      audio.ui("error");
+    }
   });
+
+  // The guest look gives the mech silver trim and the runner a motor's whine.
+  onThemeChange = (theme) => {
+    trim = theme && theme.trim ? theme.trim : null;
+    mech.setTrim(trim);
+    audio.setElectric(Boolean(theme && theme.electric));
+  };
+
+  /* Sound for the interface. One listener for every button and link, so a control added
+     later is covered without being wired by hand. */
+  if (audio.supported) ui.offerSound();
+  if (params.has("mix")) createMixPanel({ audio });
+  const sheet = document.getElementById("info");
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("button, a");
+    // the SOUND button answers for itself, the mixer plays what it is asked, and the
+    // sheet says when it has closed however it was closed
+    if (!el || el.id === "sound" || el.id === "info-close" || el.closest("#mix")) return;
+    audio.ui(el.id === "restart" ? "restart" : el.id === "info-open" || el.id === "finish-info" ? "open" : "click");
+  });
+  sheet.addEventListener("close", () => audio.ui("close"));
+  document.getElementById("bg").addEventListener("input", () => audio.ui("tick"));
   const fx = createFx({ scene });
   const world = createWorld({ scene, renderer, content: SITE, lite });
 
@@ -203,6 +245,8 @@ async function boot() {
   let lapEnd = null;
   let kmh = 0;
   let kick = 0;
+  let sector = -1;          // the sector the runner is in, for the chime on crossing a line
+  let bladesOut = false;
   const arcPoints = Array.from({ length: 8 }, () => new THREE.Vector3());
   const runner = new THREE.Vector3();
   const footPos = new THREE.Vector3();
@@ -226,7 +270,11 @@ async function boot() {
   };
 
   const go = () => {
-    if (launch === 0 && !reduced && !still) { fx.launch(); kick = 1; }
+    if (launch === 0 && !reduced && !still) {
+      fx.launch();
+      kick = 1;
+      audio.launch();
+    }
     launch = 1;
     lapStart = performance.now();
     lapEnd = null;
@@ -318,7 +366,26 @@ async function boot() {
       // with reduced motion nothing moves unless the page is scrolled
       still: still || reduced
     });
-    if (landed && !reduced && p < 0.985) fx.strike(mech.foot(landed, footPos));
+    if (landed && !reduced && p < 0.985) {
+      fx.strike(mech.foot(landed, footPos));
+      audio.step(landed, speed);
+    }
+
+    /* Sound follows the run: the engine and the music every frame, a chime on crossing
+       into a later sector, and the blades when a hard scroll swings them out. */
+    audio.frame({ speed: reduced ? 0 : speed, launch, boost, p, dt });
+    let here = 0;
+    for (let i = 0; i < SITE.sectors.length; i++) if (p >= SITE.sectors[i].from - 1e-6) here = i;
+    if (here !== sector) {
+      if (sector !== -1 && here > sector && launch > 0) audio.gate(here);
+      sector = here;
+    }
+    const out = bladesOut ? mech.deploy > 0.3 : mech.deploy > 0.55;
+    if (out !== bladesOut) {
+      bladesOut = out;
+      // not on the launch itself, which has a sound of its own
+      if (kick === 0 && !reduced) audio.blades(out);
+    }
 
     rig.apply(p, runner, pointer, dt);
     world.update({ p, camera, runner, time: now / 1000, dt, speed, launch, reduced });
@@ -344,7 +411,10 @@ async function boot() {
       pointer: mouse.live && p < 0.01 ? mouse : null
     });
 
-    if (lapStart !== null && lapEnd === null && p >= 0.9995) lapEnd = now;
+    if (lapStart !== null && lapEnd === null && p >= 0.9995) {
+      lapEnd = now;
+      audio.finish();
+    }
     if (lapEnd !== null && p < 0.99) lapEnd = null;
     const lapMs = lapStart === null ? 0 : (lapEnd ?? now) - lapStart;
     const wantKmh = launch * (96 + speed * 240);
@@ -362,7 +432,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // small handle for debugging from the console
-  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, useRunner };
+  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, useRunner, audio };
 }
 
 boot();
