@@ -31,6 +31,8 @@ index.html              page shell, navbar, INFO dialog, import map
 css/site.css            all styling
 js/content.js           all copy and data
 js/main.js              boot, scroll, render loop
+js/showcase.js          showcase mode: the stops, the big captions and the keys
+js/qr.js                the animated code at the finish
 js/mech-classic.js      the first mech: built in code, drawn flat with an ink line, an eight-drawing sprint
 js/mech.js              the new mech, Apex: loads its model, paints it, runs the sprint cycle
 js/model.js             any other runner: loads a model file, fits it, lights it, animates it
@@ -143,6 +145,39 @@ The mix is quiet on purpose. A whole run measures about -26 LUFS, where music is
 
 To change it, set the four levels in the `sound` block of `js/content.js`. Each runs from 0 to 1.5, and 0 turns that layer off, so `music: 0` leaves effects only. Open the page with `?mix` to hear each sound by itself, move the levels while it plays, and copy the line to paste in.
 
+## Showcase mode
+
+For showing the page to someone in person. Add `?showcase` to the address.
+
+- One key press takes the runner to the next piece and holds it there. A large caption says what the piece is.
+- Right, Down, Space, Enter or Page Down go on. Left, Up or Page Up go back. A presentation clicker works as it is.
+- `1` to `6` jump to a sector. `R` or Home restarts for the next visitor.
+- `Q` or End shows the LinkedIn code full screen. `M` switches the mech, `S` the sound, `F` full screen.
+- Scrolling by hand still works, and the captions follow.
+- It opens in the second look (red page, silver trim) with the new mech. `?showcase&mech=classic` keeps the first mech.
+- The screen is kept awake and the pointer hides after three still seconds.
+- The stops are built from `js/content.js`: every build, number, dial and route stop, then the `proof` items at their stop.
+
+To run it with no internet, open `tools/showcase/Start showcase.bat` on Windows or `Start showcase.command` on a Mac. Both need Python and serve this folder to your own browser only.
+
+### A private layer for showing in person
+
+`js/content.js` is public. Specifics you would say out loud but not publish go in `js/content.local.js`.
+
+- Copy `tools/showcase/content.local.example.js` to `js/content.local.js` and fill it in.
+- It is read only in showcase mode, and only when the page runs from your own machine (`localhost`).
+- `.gitignore` lists it, so git will not pick it up. The published site never asks for it.
+- Check what your employer allows before you put their work in it.
+
+## The code at the finish
+
+A QR code for the address in `connect.href` in `js/content.js`. It appears at the finish on wide screens, and a click shows it full screen.
+
+- It is drawn by `js/qr.js`: halftone dots, corner marks with a brake disc turning inside each, and a wave of the page colour.
+- Everything that moves stays as dark as the dot it replaces, so every frame scans.
+- `connect.mark` is the three letters in its middle. Leave it empty for none.
+- Test it with your own phone after changing `connect.href`. A code that looks right can still point at the wrong address.
+
 ## A second look for one audience
 
 The `theme` block in `js/content.js` describes one extra colour scheme: a page colour, a metal for the new mech's trim, and a motor whine in place of the engine hum. The first mech keeps its own colours in every look. It is only offered on a link that asks for it by its key. With the block as it ships, that link ends in `?for=austin`. The link opens in that look and shows a switch for it in the bottom bar. Every other visitor gets the house look and no switch.
@@ -166,6 +201,7 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - `?lite` forces the low-memory path used on phones (smaller textures, simpler glass).
 - `?mix` opens the sound mixer.
 - `?for=austin` opens in the second look and shows its switch.
+- `?showcase` opens showcase mode. See the section above.
 - `?fit` opens the model panel. `?model=assets/models/name.glb` runs that model for one visit. Only files on this site can be named. `yaw`, `tilt`, `height`, `lift`, `speed`, `clip`, `idle`, `inPlace=0` and `stride=0` work on the address too.
 - `?still` turns off easing and the start lights, which helps with screenshots.
 - Double-click the BG COLOR label to go back to `#2260d9`. The chosen colour is kept in `localStorage`.
@@ -182,4 +218,4 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 
 ## Credits
 
-Three.js and its loaders, MIT licence, in `vendor/`. The loader bundles include the meshoptimizer decoder by Arseny Kapoulkine and fflate by Arjun Barrett, both MIT. `vendor/draco/` is Google's Draco decoder, Apache 2.0, with its licence beside it. `vendor/basis/` is Binomial's Basis Universal transcoder, Apache 2.0, with its licence beside it. `vendor/model-loaders-more.min.js` also carries ktx-parse and zstddec by Don McCurdy, MIT, and inside zstddec a build of Zstandard by Meta, BSD. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.
+Three.js and its loaders, MIT licence, in `vendor/`. `vendor/qr.min.js` is QR Code Generator by Kazuhiko Arase, MIT licence, with its notice in `vendor/QR-LICENSE.txt`. The loader bundles include the meshoptimizer decoder by Arseny Kapoulkine and fflate by Arjun Barrett, both MIT. `vendor/draco/` is Google's Draco decoder, Apache 2.0, with its licence beside it. `vendor/basis/` is Binomial's Basis Universal transcoder, Apache 2.0, with its licence beside it. `vendor/model-loaders-more.min.js` also carries ktx-parse and zstddec by Don McCurdy, MIT, and inside zstddec a build of Zstandard by Meta, BSD. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.

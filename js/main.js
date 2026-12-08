@@ -12,6 +12,8 @@ import { createRig } from "./rig.js";
 import { createFx } from "./fx.js";
 import { createUI } from "./ui.js";
 import { createAudio } from "./audio.js";
+import { createCodePanel } from "./qr.js";
+import { createShowcase } from "./showcase.js";
 import { createMixPanel } from "./mix.js";
 import { setAnisotropy, setTextureScale } from "./textures.js";
 
@@ -19,6 +21,7 @@ const root = document.documentElement;
 const params = new URLSearchParams(location.search);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const still = params.has("still"); // no easing and no start sequence, for screenshots and tests
+const showcase = params.has("showcase"); // shown in person: stops, big captions and keys. See js/showcase.js
 const finePointer = matchMedia("(pointer: fine)").matches;
 const lite = params.has("lite") || matchMedia("(max-width: 860px)").matches || (navigator.hardwareConcurrency || 8) <= 4;
 
@@ -62,6 +65,9 @@ async function boot() {
     onLight: (n) => audio.light(n),
     onTheme: (theme) => { if (onThemeChange) onThemeChange(theme); }
   });
+
+  // The code at the finish, and its full-screen version. It takes the page colour for its wave.
+  const code = createCodePanel({ content: SITE, accent: bgHex, still: still || reduced, big: showcase });
 
   await fontsReady();
 
@@ -188,6 +194,8 @@ async function boot() {
     const asked = params.get("mech");
     if (BUILT_IN.includes(asked)) first.model = asked;
     else if (BUILT_IN.includes(kept)) first.model = kept;
+    // shown in person the page wears the second look, which was drawn around the new mech
+    else if (showcase) first.model = "apex";
   }
   useRunner(first, null, params.has("fit"));
   if (BUILT_IN.includes(runnerSpec(SITE.runner).model)) ui.offerMech();
@@ -248,6 +256,7 @@ async function boot() {
     clearTimeout(tintTimer);
     tintTimer = setTimeout(() => mech.setTint(hex), 160);
     scene.fog.color.copy(bg);
+    code.setAccent(hex);
     world.setInk(ink);
     fx.setInk(ink);
     title.ink = ink;
@@ -336,6 +345,27 @@ async function boot() {
     p = prevP = 0;
     startSequence();
   };
+
+  /* Shown in person: stops, big captions and keys. Does nothing without ?showcase. */
+  const stage = createShowcase({
+    content: SITE,
+    on: showcase,
+    reduced: reduced || still,
+    getP: scrollP,
+    restart: () => restart(),
+    jump: (sector) => jump(sector),
+    openCode: () => code.open(),
+    closeCode: () => code.close(),
+    codeOpen: () => Boolean(code.isOpen),
+    press: (id) => { const b = document.getElementById(id); if (b && !b.hidden) b.click(); }
+  });
+
+  // in showcase mode the finish block also offers the code, for screens with no Q key
+  const finishCode = document.getElementById("finish-code");
+  if (showcase && code.ready && finishCode) {
+    finishCode.hidden = false;
+    finishCode.addEventListener("click", () => code.open());
+  }
 
   /* Deep links: #builds, #numbers, #method, #route, #finish. ?p=0.5 also works.
      The older case-study pages still link to #work, #arc, #how and #contact, so those map across. */
@@ -463,13 +493,15 @@ async function boot() {
       metres: p * LENGTH,
       heroAlpha: smooth(0.35, 1, reveal) * (1 - smooth(0.004, 0.04, p))
     });
+    stage.frame(p);
+    code.show(p > 0.984);
 
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   // small handle for debugging from the console
-  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, get running() { return running; }, useRunner, audio };
+  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, get running() { return running; }, useRunner, audio, stage, code };
 }
 
 boot();
