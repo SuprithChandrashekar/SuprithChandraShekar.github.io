@@ -162,8 +162,10 @@ export function createUI({ content, onJump, onRestart, onBg, onSound = () => {},
     onTheme(themed ? guest : null);
   }
   if (invited) {
-    themeBtn.textContent = `${guest.label || guest.key} look`;
+    // "look" is dropped from the label on a narrow screen, where the bar has no room for it
+    themeBtn.innerHTML = `${esc(guest.label || guest.key)}<i> look</i>`;
     themeBtn.hidden = false;
+    root.dataset.guest = guest.key;
     themeBtn.addEventListener("click", () => {
       // going back to the house look returns to whatever colour the page had
       try { saved = localStorage.getItem("run-bg") || DEFAULT_BG; } catch (e) { /* ignore */ }
