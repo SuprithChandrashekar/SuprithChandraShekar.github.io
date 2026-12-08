@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader, MeshoptDecoder } from "../vendor/gltf-loader.min.js";
+import { studio, finish } from "./studio.js";
 
 const MODEL = new URL("../assets/mech/apex.glb", import.meta.url).href;
 const SCALE = 0.7;                 // model units to world units
@@ -21,72 +22,12 @@ const bump = (s, centre, width) => {
   return Math.exp(-d * d);
 };
 
-/* ---------- light ---------- */
-
-/* The mech is lit only by this small studio: strip lights and soft boxes that show up as
-   reflections in the paint. The floor glow takes the page's background colour.
-   Returns the baked render target: use its texture, and dispose the target itself when done. */
-function studio(renderer, tint) {
-  const env = new THREE.Scene();
-  env.background = new THREE.Color(0x07090d);
-  const lamp = (w, h, pos, rot, v, c = [1, 1, 1]) => {
-    const m = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(v * c[0], v * c[1], v * c[2]), side: THREE.DoubleSide })
-    );
-    m.position.set(...pos);
-    m.rotation.set(...rot);
-    env.add(m);
-  };
-  const t = [tint.r, tint.g, tint.b];
-  lamp(7, 7, [0, 9, -1], [Math.PI / 2, 0, 0], 3.2);
-  lamp(1.0, 16, [-9, 3, -3], [0, Math.PI / 2, 0], 8);
-  lamp(0.7, 16, [-7, 3, 6], [0, Math.PI / 2.6, 0], 6, [0.8, 0.9, 1]);
-  lamp(1.0, 16, [9, 3, 1], [0, -Math.PI / 2, 0], 10, [0.75, 0.85, 1]);
-  lamp(18, 1.2, [0, 0.6, -9], [0, 0, 0], 5, [1, 0.95, 0.85]);
-  lamp(5, 5, [3, 6, -8], [0.5, 0, 0], 3.5, [1, 0.96, 0.9]);
-  lamp(16, 3, [0, 6, 9], [0, Math.PI, 0], 3, [0.7, 0.8, 1]);
-  lamp(40, 40, [0, -4, 0], [-Math.PI / 2, 0, 0], 0.35, t);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(env, 0.03);
-  pmrem.dispose();
-  env.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-  return target;
-}
-
 /* ---------- paint ---------- */
 
-const shared = {
-  uExposure: { value: 1.05 },
-  uRim: { value: new THREE.Color(0.55, 0.72, 1.0) },
-  uRimPower: { value: 0.1 }
-};
-
-/* Every painted surface gets the same finishing: the baked occlusion also dims its
-   reflections, a cool rim catches the edges, and highlights roll off like film. */
-function finished(material) {
-  material.vertexColors = true;
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared);
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>
-        uniform float uExposure;
-        uniform vec3 uRim;
-        uniform float uRimPower;
-        vec3 filmic(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }`)
-      .replace("#include <tonemapping_fragment>", `
-        float occ = vColor.r;
-        float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
-        gl_FragColor.rgb += uRim * uRimPower * edge * occ;
-        gl_FragColor.rgb *= 0.3 + 0.7 * occ;
-        gl_FragColor.rgb = filmic(gl_FragColor.rgb * uExposure);`);
-  };
-  return material;
-}
-
 function paints(envMap) {
-  const std = (o) => finished(new THREE.MeshStandardMaterial({ envMap, ...o }));
-  const coat = (o) => finished(new THREE.MeshPhysicalMaterial({ envMap, clearcoat: 1, clearcoatRoughness: 0.1, ...o }));
+  // every painted surface reads the occlusion baked into the model's vertex colours
+  const std = (o) => finish(new THREE.MeshStandardMaterial({ envMap, ...o }), { baked: true });
+  const coat = (o) => finish(new THREE.MeshPhysicalMaterial({ envMap, clearcoat: 1, clearcoatRoughness: 0.1, ...o }), { baked: true });
   return {
     armour: coat({ color: 0x07080b, metalness: 0.6, roughness: 0.32, envMapIntensity: 1.3, clearcoatRoughness: 0.14 }),
     satin: std({ color: 0x0c0d10, metalness: 0.35, roughness: 0.58 }),
@@ -401,9 +342,18 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
     return n;
   }
 
-  /* Re-bake the reflections when the page's background colour changes. */
-  function setTint(hex) {
-    if (tintColor.getHex() === new THREE.Color(hex).getHex()) return;
+  /* Swap the gold trim and visor for another metal, or pass null for the gold again. */
+  const gold = { trim: P.gold.color.getHex(), visor: P.visor.color.getHex() };
+  function setTrim(hex) {
+    const plain = hex === null || hex === undefined;
+    P.gold.color.set(plain ? gold.trim : hex);
+    P.visor.color.set(plain ? gold.visor : hex);
+  }
+
+  /* Re-bake the reflections when the page's background colour changes. With again set
+     they are baked even for the same colour, which a restored graphics context needs. */
+  function setTint(hex, again = false) {
+    if (!again && tintColor.getHex() === new THREE.Color(hex).getHex()) return;
     tintColor.set(hex);
     // the bake is a render target. Freeing only its texture would leave the rest on the GPU
     const old = bake;
@@ -419,8 +369,17 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
     if (rig) { setBlades(0); pose(s, 0); }
   }
 
+  /* Free the model and its paint, for when another runner takes over. */
+  function dispose() {
+    bake.dispose();
+    for (const m of Object.values(P)) m.dispose();
+    root.traverse((o) => {
+      if (o.isMesh && o.geometry !== flameOuterGeo && o.geometry !== flameInnerGeo) o.geometry.dispose();
+    });
+  }
+
   const ready = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL).then(assemble);
   ready.catch((e) => console.error("The mech model did not load.", e));
 
-  return { root, update, foot, anchors, anchorCount: 6, setTint, reset, ready, get deploy() { return deploy; } };
+  return { root, update, foot, anchors, anchorCount: 6, setTint, setTrim, reset, ready, dispose, get deploy() { return deploy; } };
 }

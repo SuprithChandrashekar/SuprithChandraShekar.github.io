@@ -4,10 +4,15 @@ import * as THREE from "three";
 import { SITE } from "./content.js";
 import { HeroTitle } from "./halftone.js";
 import { createMech } from "./mech.js";
+import { createClassicMech } from "./mech-classic.js";
+import { createModelRunner, runnerSpec, baseName, clean, BUILT_IN, RUNNER_DEFAULTS, TYPES_TEXT } from "./model.js";
+import { createFitPanel, watchDrops } from "./fit.js";
 import { createWorld, LENGTH } from "./world.js";
 import { createRig } from "./rig.js";
 import { createFx } from "./fx.js";
 import { createUI } from "./ui.js";
+import { createAudio } from "./audio.js";
+import { createMixPanel } from "./mix.js";
 import { setAnisotropy, setTextureScale } from "./textures.js";
 
 const root = document.documentElement;
@@ -36,8 +41,13 @@ async function boot() {
 
   let bgHex = "#2260d9";
   let onBgChange = null;
+  let onThemeChange = null;
+  let onMechChange = null;
   let jump = () => {};
   let restart = () => {};
+
+  // Sound stays off, with no audio context at all, until the SOUND button is pressed.
+  const audio = createAudio({ levels: SITE.sound, onChange: (on) => ui.setSound(on) });
 
   const ui = createUI({
     content: SITE,
@@ -46,7 +56,11 @@ async function boot() {
     onBg: (hex, ink) => {
       bgHex = hex;
       if (onBgChange) onBgChange(hex, ink);
-    }
+    },
+    onSound: (want) => audio.setOn(want),
+    onMech: (wantNew) => { if (onMechChange) onMechChange(wantNew); },
+    onLight: (n) => audio.light(n),
+    onTheme: (theme) => { if (onThemeChange) onThemeChange(theme); }
   });
 
   await fontsReady();
@@ -95,16 +109,142 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
   const rig = createRig(camera);
 
-  const mech = createMech({ renderer, tint: bgHex });
-  scene.add(mech.root);
+  /* The runner is the built-in mech, or any model named in js/content.js, named in the page
+     address, or dropped on the page. If a model cannot be loaded the mech takes its place. */
+  const dropHint = `Drop a model file anywhere on this page, or open one, to try it as the runner: ${TYPES_TEXT}. A zip or a folder works too.`;
+  let mech = null;
+  let running = "";         // "classic", "apex", or "model" for anything loaded from a file
+  let home = RUNNER_DEFAULTS.model;   // the mech to go back to when a model is given up on
+  let trim = null;          // the metal the guest look gives the mech, or null for its gold
+  const NAMES = { classic: "The first mech", apex: "Apex, the new mech" };
+  // the cel-drawn mech sizes its ink line and screentone dots to the screen
+  const view = () => [renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), renderer.getPixelRatio()];
+  const panel = createFitPanel({
+    onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
+    onApex: () => useRunner({ ...RUNNER_DEFAULTS, model: home }, null, true)
+  });
+  function useRunner(spec, files = null, show = false) {
+    const builtIn = !files && BUILT_IN.includes(spec.model);
+    const title = files ? files.main.name : baseName(clean(spec.model));
+    // only a message written for the panel is shown in it, never a raw error
+    const reason = (err) => `${err && err.told ? err.message : "This file could not be read as a model."} The mech is running in its place.`;
+    let next;
+    try {
+      next = !builtIn
+        ? createModelRunner({ renderer, tint: bgHex, spec, files })
+        : spec.model === "apex" ? createMech({ renderer, tint: bgHex }) : createClassicMech();
+    } catch (err) {
+      console.error(err);
+      if (builtIn) throw err;
+      if (!mech || typeof mech.apply === "function") useRunner({ ...RUNNER_DEFAULTS, model: home });
+      if (show) panel.tell(title, reason(err));
+      return;
+    }
+    if (mech) {
+      scene.remove(mech.root);
+      mech.dispose();
+    }
+    mech = next;
+    running = builtIn ? spec.model : "model";
+    if (builtIn) home = spec.model;
+    ui.setMech(running === "apex");
+    next.setTrim(trim);
+    if (next.setView) next.setView(...view());
+    scene.add(next.root);
+    if (show && !builtIn) panel.tell(title, "Loading.");
+    next.ready.then(() => {
+      if (mech !== next || !show) return;
+      if (builtIn) panel.tell(NAMES[spec.model], dropHint);
+      else {
+        panel.show(next);
+        audio.ui("swap");
+      }
+    }, (err) => {
+      if (mech !== next) return;
+      // the reason always reaches the console, for whoever set the model up
+      if (err && err.told) console.warn(`The runner model was not used. ${err.message}`);
+      else console.error(err);
+      // The first mech is drawn in code and cannot fail to load. The new one is a file
+      // and can, and then the first one runs.
+      if (builtIn) {
+        if (spec.model !== "classic") useRunner({ ...RUNNER_DEFAULTS, model: "classic" });
+        return;
+      }
+      useRunner({ ...RUNNER_DEFAULTS, model: home });
+      // a visitor is not told about a broken model, only someone who has the panel open
+      if (show) {
+        panel.tell(title, reason(err));
+        audio.ui("error");
+      }
+    });
+  }
+  /* Which mech runs. The site names one in js/content.js. A visitor's own choice with the
+     NEW MECH button is kept for their next visit, and ?mech= on the address overrides both.
+     None of that applies when the address or the site names a model of its own. */
+  const first = runnerSpec(SITE.runner, params);
+  if (BUILT_IN.includes(first.model) && !params.has("model")) {
+    let kept = null;
+    try { kept = localStorage.getItem("run-mech"); } catch (e) { /* no storage, no memory of it */ }
+    const asked = params.get("mech");
+    if (BUILT_IN.includes(asked)) first.model = asked;
+    else if (BUILT_IN.includes(kept)) first.model = kept;
+  }
+  useRunner(first, null, params.has("fit"));
+  if (BUILT_IN.includes(runnerSpec(SITE.runner).model)) ui.offerMech();
+  onMechChange = (wantNew) => {
+    const model = wantNew ? "apex" : "classic";
+    try { localStorage.setItem("run-mech", model); } catch (e) { /* the choice just won't be kept */ }
+    useRunner({ ...RUNNER_DEFAULTS, model }, null, !document.getElementById("fit").hidden);
+  };
+  watchDrops({
+    onModel: (files) => useRunner({ ...RUNNER_DEFAULTS }, files, true),
+    onProblem: (text) => {
+      panel.note(text);
+      audio.ui("error");
+    }
+  });
+
+  // The guest look gives the mech silver trim and the runner a motor's whine.
+  onThemeChange = (theme) => {
+    trim = theme && theme.trim ? theme.trim : null;
+    mech.setTrim(trim);
+    audio.setElectric(Boolean(theme && theme.electric));
+  };
+
+  /* Sound for the interface. One listener for every button and link, so a control added
+     later is covered without being wired by hand. */
+  if (audio.supported) ui.offerSound();
+  if (params.has("mix")) createMixPanel({ audio });
+  const sheet = document.getElementById("info");
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("button, a");
+    // the SOUND button answers for itself, the mixer plays what it is asked, and the
+    // sheet says when it has closed however it was closed
+    if (!el || el.id === "sound" || el.id === "info-close" || el.closest("#mix")) return;
+    audio.ui(el.id === "restart" ? "restart" : el.id === "info-open" || el.id === "finish-info" ? "open" : "click");
+  });
+  sheet.addEventListener("close", () => audio.ui("close"));
+  document.getElementById("bg").addEventListener("input", () => audio.ui("tick"));
   const fx = createFx({ scene });
   const world = createWorld({ scene, renderer, content: SITE, lite });
+
+  // A phone under memory pressure, or a driver restart, can take the graphics context away
+  // and hand it back empty. Textures and shapes are sent again without help. The baked
+  // reflections are not, and without them the runner and the dials come back black.
+  canvas.addEventListener("webglcontextrestored", () => {
+    try {
+      mech.setTint(bgHex, true);
+      world.rebake();
+    } catch (err) {
+      console.error(err);
+    }
+  });
 
   let transparent = null;
   let tintTimer = 0;
   onBgChange = (hex, ink) => {
     bg.set(hex);
-    // the mech's paint reflects the page colour. Re-bake it once the picker settles
+    // the runner's paint reflects the page colour. Re-bake it once the picker settles
     clearTimeout(tintTimer);
     tintTimer = setTimeout(() => mech.setTint(hex), 160);
     scene.fog.color.copy(bg);
@@ -120,6 +260,7 @@ async function boot() {
     const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     rig.resize(w, h);
+    if (mech.setView) mech.setView(...view());
     world.layoutFinale(camera);
     layoutTitle();
   };
@@ -140,7 +281,9 @@ async function boot() {
   let lapEnd = null;
   let kmh = 0;
   let kick = 0;
-  const arcPoints = Array.from({ length: mech.anchorCount }, () => new THREE.Vector3());
+  let sector = -1;          // the sector the runner is in, for the chime on crossing a line
+  let bladesOut = false;
+  const arcPoints = Array.from({ length: 8 }, () => new THREE.Vector3());
   const runner = new THREE.Vector3();
   const footPos = new THREE.Vector3();
   const centre = new THREE.Vector3();
@@ -163,7 +306,11 @@ async function boot() {
   };
 
   const go = () => {
-    if (launch === 0 && !reduced && !still) { fx.launch(); kick = 1; }
+    if (launch === 0 && !reduced && !still) {
+      fx.launch();
+      kick = 1;
+      audio.launch();
+    }
     launch = 1;
     lapStart = performance.now();
     lapEnd = null;
@@ -255,7 +402,26 @@ async function boot() {
       // with reduced motion nothing moves unless the page is scrolled
       still: still || reduced
     });
-    if (landed && !reduced && p < 0.985) fx.strike(mech.foot(landed, footPos));
+    if (landed && !reduced && p < 0.985) {
+      fx.strike(mech.foot(landed, footPos));
+      audio.step(landed, speed);
+    }
+
+    /* Sound follows the run: the engine and the music every frame, a chime on crossing
+       into a later sector, and the blades when a hard scroll swings them out. */
+    audio.frame({ speed: reduced ? 0 : speed, launch, boost, p, dt });
+    let here = 0;
+    for (let i = 0; i < SITE.sectors.length; i++) if (p >= SITE.sectors[i].from - 1e-6) here = i;
+    if (here !== sector) {
+      if (sector !== -1 && here > sector && launch > 0) audio.gate(here);
+      sector = here;
+    }
+    const out = bladesOut ? mech.deploy > 0.3 : mech.deploy > 0.55;
+    if (out !== bladesOut) {
+      bladesOut = out;
+      // not on the launch itself, which has a sound of its own
+      if (kick === 0 && !reduced) audio.blades(out);
+    }
 
     rig.apply(p, runner, pointer, dt);
     world.update({ p, camera, runner, time: now / 1000, dt, speed, launch, reduced });
@@ -268,7 +434,8 @@ async function boot() {
       centre,
       aspect: camera.aspect,
       belt: reduced ? 0 : 24 * launch,
-      arcs: flatOut > 0 ? { points: arcPoints, count: mech.anchors(arcPoints), power: flatOut, origin: runner } : null
+      arcs: flatOut > 0 ? { points: arcPoints, count: mech.anchors(arcPoints), power: flatOut, origin: runner } : null,
+      cartoon: running === "classic"
     });
 
     setTransparent(p < 0.09);
@@ -281,7 +448,10 @@ async function boot() {
       pointer: mouse.live && p < 0.01 ? mouse : null
     });
 
-    if (lapStart !== null && lapEnd === null && p >= 0.9995) lapEnd = now;
+    if (lapStart !== null && lapEnd === null && p >= 0.9995) {
+      lapEnd = now;
+      audio.finish();
+    }
     if (lapEnd !== null && p < 0.99) lapEnd = null;
     const lapMs = lapStart === null ? 0 : (lapEnd ?? now) - lapStart;
     const wantKmh = launch * (96 + speed * 240);
@@ -299,7 +469,7 @@ async function boot() {
   requestAnimationFrame(frame);
 
   // small handle for debugging from the console
-  window.__run = { get p() { return p; }, renderer, scene, camera, mech };
+  window.__run = { get p() { return p; }, renderer, scene, camera, get mech() { return mech; }, get running() { return running; }, useRunner, audio };
 }
 
 boot();

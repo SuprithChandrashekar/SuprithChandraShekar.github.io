@@ -235,7 +235,7 @@ body {
 .caption, .finish {
   position: fixed; z-index: 10;
   left: var(--pad);
-  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 62px);
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + var(--bar-h, 46px) + 16px);
   max-width: min(34em, calc(100vw - 2 * var(--pad)));
 }
 .caption {
@@ -330,6 +330,18 @@ body {
 .bg-pick input::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .bg-pick input::-moz-color-swatch { border: 0; border-radius: 50%; }
 .bg-pick output { font-weight: 800; font-size: 15px; min-width: 5.2em; font-variant-numeric: tabular-nums; }
+.btn-sound, .btn-theme, .btn-mech {
+  padding: 0 14px; background: var(--black); color: var(--white);
+  border: 0; border-right: 1px solid var(--grey-line);
+  font: inherit; letter-spacing: inherit; text-transform: uppercase; white-space: nowrap; cursor: pointer;
+}
+.btn-theme i { font-style: normal; }
+.btn-sound b { display: inline-block; min-width: 2em; margin-left: 4px; font-weight: 800; font-size: 15px; text-align: left; }
+:is(.btn-sound, .btn-theme, .btn-mech):hover { box-shadow: inset 0 0 0 2px var(--white); }
+:is(.btn-sound, .btn-theme, .btn-mech)[aria-pressed="true"] { background: var(--white); color: var(--black); }
+:is(.btn-sound, .btn-theme, .btn-mech)[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 2px var(--black); }
+:is(.btn-sound, .btn-theme, .btn-mech):focus-visible { outline-offset: -5px; }
+:is(.btn-sound, .btn-theme, .btn-mech)[aria-pressed="true"]:focus-visible { outline-color: var(--black); }
 .btn-restart {
   padding: 0 18px; background: var(--black); color: var(--white); border: 0;
   font-family: "Archivo Expanded", sans-serif; font-weight: 900;
@@ -338,6 +350,83 @@ body {
 .btn-restart:hover { background: var(--white); color: var(--black); }
 .btn-restart:focus-visible { outline-offset: -5px; }
 .btn-restart:hover:focus-visible { outline-color: var(--black); }
+/* js/ui.js sets this when the bar of switches has grown into the readout's corner */
+html[data-tight] .telemetry { visibility: hidden; }
+
+/* ---------- Model panel and drop target ---------- */
+
+.fit {
+  position: fixed; z-index: 12;
+  left: var(--pad); top: calc(var(--nav-h) + 16px);
+  width: min(320px, calc(100vw - 2 * var(--pad)));
+  max-height: calc(100vh - var(--nav-h) - 96px); max-height: calc(100dvh - var(--nav-h) - 96px);
+  overflow: auto;
+  background: var(--black); color: var(--white);
+  font-size: 13px; line-height: 1.4;
+}
+.fit[hidden], .fit [hidden] { display: none; }
+.fit-bar {
+  display: flex; justify-content: space-between; align-items: stretch; height: 38px;
+  border-bottom: 1px solid var(--grey-line);
+}
+.fit-bar span, .fit-row > span, .fit-row > label, .fit-code-label, .fit button {
+  font-family: "Archivo Condensed", sans-serif; font-weight: 600;
+  font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.fit-bar span { display: flex; align-items: center; padding: 0 14px; color: var(--grey-text); }
+.fit-bar button { border: 0; border-left: 1px solid var(--grey-line); padding: 0 14px; }
+.fit-body { padding: 12px 14px 14px; }
+.fit-name { margin: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.fit-meta { margin: 2px 0 8px; color: var(--grey-text); }
+.fit-meta:empty { display: none; }
+.fit-row { display: flex; align-items: center; gap: 6px; min-height: 34px; margin-bottom: 6px; }
+.fit-row > span, .fit-row > label { flex: 0 0 64px; color: var(--grey-text); }
+.fit-row output { flex: 1; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fit button {
+  min-height: 32px; padding: 0 10px;
+  background: var(--black); color: var(--white); border: 1px solid var(--grey-line); cursor: pointer;
+}
+.fit button:hover { background: var(--white); color: var(--black); border-color: var(--white); }
+.fit button:focus-visible { outline-offset: -4px; }
+.fit button:hover:focus-visible { outline-color: var(--black); }
+.fit-row button[aria-label] { flex: 0 0 34px; padding: 0; font-size: 16px; }
+.fit-row button:not([aria-label]) { flex: 1; }
+.fit select {
+  flex: 1; min-width: 0; height: 32px; padding: 0 6px;
+  background: var(--black); color: var(--white); border: 1px solid var(--grey-line); font: inherit;
+}
+.fit-check { display: flex; align-items: center; gap: 8px; min-height: 30px; margin-bottom: 8px; cursor: pointer; }
+.fit-check input { width: 16px; height: 16px; accent-color: var(--white); }
+.fit-code-label { display: block; margin: 6px 0 4px; color: var(--grey-text); }
+.fit textarea {
+  display: block; width: 100%; resize: vertical; padding: 8px;
+  background: #101010; color: var(--white); border: 1px solid var(--grey-line);
+  font: 12px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; tab-size: 2;
+}
+.fit-actions { margin: 2px 0 8px; }
+.fit-open { margin-bottom: 10px; }
+/* the sound mixer borrows the model panel's look and sits on the other side */
+.mix { left: auto; right: var(--pad); }
+.mix .fit-row label { flex: none; width: 62px; }
+.mix .fit-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--white); }
+.mix .fit-row output { flex: none; width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.mix-pads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0 12px; }
+.mix-pads button { padding: 8px 4px; }
+/* what the page has to say about the model sits at the top, where it is read first */
+.fit-note { margin: 6px 0 10px; }
+.fit-note:empty { display: none; }
+
+.drop-veil {
+  position: fixed; inset: var(--nav-h) 0 0 0; z-index: 40;
+  display: none; place-items: center;
+  background: rgba(0, 0, 0, 0.55); pointer-events: none;
+}
+html.dropping .drop-veil { display: grid; }
+.drop-veil p {
+  margin: 0; padding: 14px 22px; background: var(--white); color: var(--black);
+  font-family: "Archivo Expanded", sans-serif; font-weight: 900;
+  font-size: clamp(16px, 2vw, 26px); letter-spacing: 0.02em; text-transform: uppercase;
+}
 
 /* ---------- INFO sheet ---------- */
 
@@ -386,6 +475,7 @@ body {
 .sheet-body p { margin: 0 0 12px; max-width: 36em; }
 .sheet-body a { color: var(--white); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .sheet-body a:hover { text-decoration-thickness: 2px; }
+.sheet-body .credit { margin-top: 28px; color: var(--grey-text); font-size: 13px; }
 
 .entry { padding: 16px 0; border-top: 1px solid var(--grey-line); }
 .entry:first-of-type { border-top: 0; padding-top: 0; }
@@ -439,6 +529,7 @@ html.no-gl .lights { display: none; }
 html.no-gl .tower { justify-content: space-between; }
 html.no-gl #title, html.no-gl .hero-copy { position: absolute; }
 html.no-gl .bg-pick { border-right: 0; }
+html.no-gl .fit, html.no-gl .drop-veil, html.no-gl .btn-sound { display: none; }
 .inline-info {
   position: relative; z-index: 5; margin-top: 100vh; overflow: visible;
   background: var(--black); color: var(--white);
@@ -463,12 +554,32 @@ html.no-gl .bg-pick { border-right: 0; }
   .btn-info { padding: 0 16px; }
   .hero-copy { max-width: calc(100vw - 2 * var(--pad)); }
   .tagline { font-size: clamp(19px, 5.4vw, 26px); }
-  .bg-pick output { display: none; }
+  .bg-pick output, .bg-pick span { display: none; }
   .bg-pick { padding: 0 10px; gap: 8px; }
-  .btn-restart { padding: 0 12px; font-size: 12px; }
+  .btn-sound, .btn-theme, .btn-mech { padding: 0 8px; }
+  .btn-theme i { display: none; }
+  /* If the bar of switches runs out of room it wraps upward, never off the screen.
+     js/ui.js keeps --bar-h at its real height, and the caption sits above that. */
+  .controls {
+    max-width: calc(100vw - 2 * var(--pad)); height: auto; background: none;
+    flex-wrap: wrap-reverse; justify-content: flex-end;
+  }
+  .controls > * { height: 46px; background: var(--black); }
+  .btn-restart { padding: 0 10px; font-size: 11px; }
   .tel:first-child { display: none; }
   .cue { display: none; }
   .tel { border-right: 0; }
+  /* on a narrow screen the panel is a card under the bar, so the runner stays in view below it.
+     It keeps a gap at each side: a solid strip the full width of the scene makes some
+     browsers stop drawing the scene beneath it. */
+  .fit {
+    left: 8px; right: 8px; top: calc(var(--nav-h) + 8px); width: auto;
+    max-height: 40vh; max-height: 40dvh;
+  }
+}
+@media (max-width: 480px) {
+  /* On a phone the word after SOUND goes. Like its neighbours, the button is white while on. */
+  .btn-sound b { display: none; }
 }
 @media (max-width: 420px) {
   .tower-id .code { padding: 0 10px; font-size: 15px; }

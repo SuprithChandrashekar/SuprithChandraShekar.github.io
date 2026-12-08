@@ -31,19 +31,123 @@ index.html              page shell, navbar, INFO dialog, import map
 css/site.css            all styling
 js/content.js           all copy and data
 js/main.js              boot, scroll, render loop
-js/mech.js              the runner: loads the model, paints it, runs the sprint cycle
+js/mech-classic.js      the first mech: built in code, drawn flat with an ink line, an eight-drawing sprint
+js/mech.js              the new mech, Apex: loads its model, paints it, runs the sprint cycle
+js/model.js             any other runner: loads a model file, fits it, lights it, animates it
+js/fit.js               the model panel, and files dropped on the page
+js/studio.js            the baked studio lighting and finish both runners share
+js/audio.js             every sound, made in the browser, and the SOUND switch
+js/mix.js               the sound mixer
 js/fx.js                focus lines, dust puffs and arcs
 js/world.js             runway, dust, finale letters, the four stations
 js/rig.js               camera path, keyed to scroll position
 js/textures.js          canvas painters for cards, HUD plates, dial plates, glass
 js/halftone.js          halftone type sampler, hero title painter
 js/ui.js                navbar, start lights, INFO sheet, colour picker, telemetry
-vendor/                 three.js r187 and its glTF loader, minified ES modules (MIT)
-assets/mech/apex.glb    the runner's model, compressed
-tools/blender/          the Blender script that builds the model
+vendor/                 three.js r187 and its loaders, minified ES modules, and the Draco and Basis decoders
+assets/mech/apex.glb    the mech's model, compressed
+assets/models/          models to use as the runner. dummy.glb is a sample
+tools/blender/          the Blender scripts that build the mech and the sample
 fonts/                  Archivo in three widths (SIL OFL 1.1)
 projects/, assets/      the existing case-study pages, unchanged
 ```
+
+## Two mechs and a switch
+
+Two mechs come with the site. `classic` is the first one, off-white with orange shoulders and drawn like a frame of manga. `apex` is the black and gold one built in Blender.
+
+- `runner.model` in `js/content.js` names the one visitors meet. It ships as `classic`.
+- NEW MECH in the bottom bar switches to the other one and back. The button is white while the new mech is running.
+- A visitor's choice is kept in their browser for their next visit.
+- A link can ask for one: end it in `?mech=apex` or `?mech=classic`. That wins over a kept choice.
+- The new mech is a file of about 1 MB and is only fetched when someone asks for it. If it cannot be loaded, the first mech runs.
+
+## Run your own model
+
+The runner is a slot. One of the two mechs fills it by default. Any model file can take its place.
+
+Try one first. Nothing is saved by this.
+
+1. Open the page with `?fit` on the address. A panel opens on the left.
+2. Drop a model file anywhere on the page, or press Open a model file. A zip or a whole folder works too.
+3. Use the panel to turn it, resize it, lift it and pick its clips.
+4. Press Copy settings.
+
+Then keep it.
+
+1. Put the file, and anything it came with, in `assets/models/`.
+2. Paste the copied settings over the `runner` block in `js/content.js`. Check that `model` points at your file.
+3. Commit and push.
+
+There is a sample to look at: open the page with `?model=assets/models/dummy.glb&fit`.
+
+### What it reads
+
+| File | Notes |
+|---|---|
+| `.glb`, `.gltf` | Draco and meshopt compression and KTX2 textures are read. A `.gltf` needs its `.bin` and textures beside it. |
+| `.fbx` | Mixamo downloads work as they come. FBX from before 2011 is too old. |
+| `.obj` | With its `.mtl` if there is one, wherever the `.mtl` sits. No animation. |
+| `.vrm` | Read as the `.glb` it is, and its own list of bones is used. Toon shading and expressions are not applied. |
+| `.dae` | Collada, with skeleton and animation. |
+| `.stl`, `.ply` | One bare shape, so it glides. A `.ply` of loose points is shown as points. |
+
+Not read: `.blend`, `.usdz`, `.3ds` and the rest. Drop one and the panel says so. Open it in Blender and export glTF 2.0.
+
+A plain `.glb` needs nothing extra. The readers for the other formats are fetched only when a model needs them.
+
+### What a drop is allowed to do
+
+- A dropped model is read in the browser. Nothing is uploaded, and nothing it refers to is fetched from another site.
+- Drop a folder or a zip and the folders inside are kept, so two textures with the same name in different folders stay apart.
+- If the model needs a file that was not dropped, the panel names it. A missing texture leaves that surface plain. A missing `.bin` stops the load.
+- A zip may be up to 400 MB and unpack to 800 MB. Only model files, textures and buffers are unpacked. A dropped folder may hold 4,000 files.
+- A load that has not finished after a minute is given up on, with two seconds more for each megabyte of a dropped file.
+- A file that cannot be used never breaks the page. The panel says why in plain words and the mech runs.
+
+### How it moves
+
+- A figure is turned to face down the runway by reading where its left and right bones sit, so a file that faces backwards or sideways still runs forwards. `yaw` turns it further.
+- A file with animation plays one clip as the run and another as the stance on the start blocks. It looks for clips named run, sprint or jog, then walk, then move, then takes the first that is not plainly something else. Pick others in the panel.
+- `inPlace` cancels any forward travel baked into the clip, so the figure runs on the spot and the page moves it.
+- A humanoid skeleton with no animation is run from its bones with the mech's own gait. Mixamo, Unreal, Rigify, VRoid, Biped and DAZ bone names are understood, and a VRM avatar is read whatever its bones are called. If a limb bends the wrong way, set `stride: false`.
+- With "reduce motion" on, a model holds still until the page is scrolled, as the mech does.
+- Anything else glides: a car, a ship, a statue.
+- For a real run on a humanoid, Mixamo is the quick route. Upload the character, pick a run, tick In Place, download FBX.
+
+### Before you publish one
+
+- The site is public. Use models you made, or whose licence allows it. Many free downloads are CC BY and ask for a credit. Put it in `credit` and it shows at the foot of INFO.
+- Keep the file under about 10 MB. GitHub refuses anything over 100 MB. This shrinks most models a great deal:
+
+  ```sh
+  npx @gltf-transform/cli optimize in.glb out.glb --compress meshopt --texture-compress webp --simplify false
+  ```
+
+- A loaded model gets the studio lighting, the dust and the focus lines. The blades, exhaust and arcs belong to the mech.
+- If the file named in `js/content.js` cannot be loaded, the mech runs in its place and the reason is in the browser console.
+
+## Sound
+
+The page is silent until a visitor presses SOUND in the bottom bar. No audio is loaded or started before that. Sound stops when the tab is hidden and is off again on the next visit.
+
+Every sound is made in the browser from oscillators and noise, in `js/audio.js`. There are no audio files.
+
+- Start lights beep over a rising build-up, and the launch is a hit with a rush of air.
+- Footsteps follow the runner's feet. The engine and the air follow the scroll speed, and drop away when the page is left alone.
+- Crossing into a sector rings a chime that climbs sector by sector. The finish is a chord.
+- Buttons, INFO and RESTART have small sounds of their own.
+- A soft music bed in D major fills out as the scroll speeds up and thins when it stops.
+
+The mix is quiet on purpose. A whole run measures about -26 LUFS, where music is usually mastered near -14.
+
+To change it, set the four levels in the `sound` block of `js/content.js`. Each runs from 0 to 1.5, and 0 turns that layer off, so `music: 0` leaves effects only. Open the page with `?mix` to hear each sound by itself, move the levels while it plays, and copy the line to paste in.
+
+## A second look for one audience
+
+The `theme` block in `js/content.js` describes one extra colour scheme: a page colour, a metal for the new mech's trim, and a motor whine in place of the engine hum. The first mech keeps its own colours in every look. It is only offered on a link that asks for it by its key. With the block as it ships, that link ends in `?for=austin`. The link opens in that look and shows a switch for it in the bottom bar. Every other visitor gets the house look and no switch.
+
+It is colour and sound only. It carries no company's name, logo or lettering.
 
 ## Deploy
 
@@ -60,6 +164,9 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - `#builds`, `#numbers`, `#method`, `#route`, `#finish` open the page at that sector.
 - `?p=0.5` opens at any scroll position between 0 and 1.
 - `?lite` forces the low-memory path used on phones (smaller textures, simpler glass).
+- `?mix` opens the sound mixer.
+- `?for=austin` opens in the second look and shows its switch.
+- `?fit` opens the model panel. `?model=assets/models/name.glb` runs that model for one visit. Only files on this site can be named. `yaw`, `tilt`, `height`, `lift`, `speed`, `clip`, `idle`, `inPlace=0` and `stride=0` work on the address too.
 - `?still` turns off easing and the start lights, which helps with screenshots.
 - Double-click the BG COLOR label to go back to `#2260d9`. The chosen colour is kept in `localStorage`.
 
@@ -68,11 +175,11 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - The page needs WebGL 2. Without it, the title stays as a first screen and the INFO content is laid out below it as a normal page.
 - With "reduce motion" set in the OS, the start lights are skipped, scroll is not eased and the runner only moves its legs when you scroll.
 - On a pale background the interface ink flips to black. The runner keeps its own colours.
-- The runner is an original design. It is modelled by a Blender script, `tools/blender/build_mech.py`, and saved as `assets/mech/apex.glb`. See `tools/blender/README.md` to rebuild it.
-- Its paint is set in `js/mech.js`: gloss black armour, gold coach lines, red brake calipers. The `paints` function holds every colour. The reflections come from a small studio baked at start-up, and the floor of that studio takes the page's background colour.
-- A hard scroll, or the launch off the blocks, spreads the four blades on its back and lengthens the exhaust. Flat out, arcs jump from the blade tips. Scrolling harder also raises the stride rate.
+- Both mechs are original designs. The first is built from boxes and cylinders in `js/mech-classic.js`. The new one is modelled by a Blender script, `tools/blender/build_mech.py`, and saved as `assets/mech/apex.glb`. See `tools/blender/README.md` to rebuild it.
+- The new mech's paint is set in `js/mech.js`: gloss black armour, gold coach lines, red brake calipers. The `paints` function holds every colour. The reflections come from a small studio baked at start-up, and the floor of that studio takes the page's background colour.
+- On the new mech, a hard scroll, or the launch off the blocks, spreads the four blades on its back and lengthens the exhaust. Flat out, arcs jump from the blade tips. Scrolling harder also raises the stride rate.
 - Focus lines crowd in from the frame edges on a hard scroll and at the start. Dust kicks up at each foot strike. Blades, arcs, focus lines and dust are all off under "reduce motion".
 
 ## Credits
 
-Three.js and its glTF loader, MIT licence, in `vendor/`. The loader bundle includes the meshoptimizer decoder by Arseny Kapoulkine, MIT licence. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.
+Three.js and its loaders, MIT licence, in `vendor/`. The loader bundles include the meshoptimizer decoder by Arseny Kapoulkine and fflate by Arjun Barrett, both MIT. `vendor/draco/` is Google's Draco decoder, Apache 2.0, with its licence beside it. `vendor/basis/` is Binomial's Basis Universal transcoder, Apache 2.0, with its licence beside it. `vendor/model-loaders-more.min.js` also carries ktx-parse and zstddec by Don McCurdy, MIT, and inside zstddec a build of Zstandard by Meta, BSD. Archivo by Omnibus-Type, SIL Open Font License 1.1, in `fonts/`. The expanded and condensed files are fixed-width instances cut from the variable font so canvas text renders the same in every browser.

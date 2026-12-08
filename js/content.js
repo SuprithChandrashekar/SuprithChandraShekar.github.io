@@ -21,6 +21,36 @@ export const SITE = {
     cue: "Scroll to run"
   },
 
+  /* Sound. The page is silent until a visitor presses SOUND. Each level runs from 0 to 1.5,
+     and 0 turns that layer off. Open the page with ?mix on the address to hear each sound
+     and set these by ear. */
+  sound: { volume: 0.8, effects: 1, engine: 1, music: 1 },
+
+  /* A second look for one audience. Its switch is only shown on a link that ends in
+     ?for=austin, and that link opens in this look. Nobody else is offered it.
+     bg is the page colour, trim replaces the mech's gold, and electric gives the runner
+     the whine of a motor in place of its engine hum. */
+  theme: { key: "austin", label: "Austin", bg: "#b3141d", trim: "#dfe3e8", electric: true },
+
+  /* The runner. "classic" is the first mech and "apex" the black and gold one. Whichever
+     is named here is the one visitors meet, and NEW MECH in the bottom bar switches between
+     the two. To run your own model, put its file in assets/models/ and give the path here.
+     Open the page with ?fit on the address to adjust these in the browser and copy the
+     result. The README has the details. */
+  runner: {
+    model: "classic",
+    yaw: 180,        // degrees to turn the model so it faces down the runway
+    tilt: 0,         // degrees to tip it upright, for files that arrive lying down
+    height: 3.2,     // how tall it stands, in world units. The mech is 3.2
+    lift: 0,         // raise or lower it against the floor
+    clip: null,      // name of the run animation. null picks one by its name
+    idle: null,      // name of the standing animation for the start blocks. false for none
+    speed: 1,        // playback rate of the run animation
+    inPlace: true,   // cancel forward travel baked into the animation
+    stride: true,    // if a humanoid has no animation, run it from its skeleton. false makes it glide
+    credit: ""       // shown at the foot of INFO, for models whose licence asks for a credit
+  },
+
   /* The short version, shown at the top of INFO. */
   about: [
     "Every job I've had was the same job in a different building.",
