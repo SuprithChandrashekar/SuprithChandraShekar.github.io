@@ -22,7 +22,7 @@ export function stops(content) {
   const list = [{ p: 0, id: "start" }];
   content.builds.forEach((b, i) => list.push({
     p: at("builds", i), id: `build-${i}`,
-    kicker: `Build ${i + 1} of ${content.builds.length}. ${b.kicker}`, head: b.title, line: b.tagline
+    kicker: `Project ${i + 1} of ${content.builds.length}. ${b.kicker}`, head: b.title, line: b.tagline
   }));
   content.numbers.forEach((n, i) => list.push({
     p: at("numbers", i), id: `number-${i}`,
