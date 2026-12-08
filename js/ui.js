@@ -14,7 +14,7 @@ function infoHTML(c) {
   const route = [...c.route].reverse();
   return `
     <h2 id="info-title">${esc(c.identity.name)}</h2>
-    <p class="lead">${esc(c.hero.tagline)}</p>
+    <p class="lead">${esc(c.hero.motto || c.hero.tagline)}</p>
     <p class="status">${esc(c.identity.status)}</p>
 
     <h3>The short version</h3>
