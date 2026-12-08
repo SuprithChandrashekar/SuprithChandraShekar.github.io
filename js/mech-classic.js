@@ -213,6 +213,25 @@ export function createClassicMech() {
     green: paint({ base: 0xa6e23a, flat: 1 })
   };
 
+  /* The second look. On the red page the orange plates turn black, the lamps take the
+     look's metal and the armour's shadows lose their blue, so the mech sits in a page of
+     red, black, white and silver. Passing null gives it its own colours back. */
+  const KEYS = { base: "uBase", shade: "uShade", tone: "uTone", core: "uCore", line: "uLine", spec: "uSpec" };
+  const keep = (m) => Object.fromEntries(Object.entries(KEYS).map(([k, u]) => [k, m.uniforms[u].value.clone()]));
+  const own = { orange: keep(P.orange), armour: keep(P.armour), red: keep(P.red), green: keep(P.green) };
+  const lay = (m, c) => { for (const [k, v] of Object.entries(c)) m.uniforms[KEYS[k]].value.copy(typeof v === "number" ? rgb(v) : v); };
+  function setTrim(hex) {
+    if (hex === null || hex === undefined) {
+      for (const name of Object.keys(own)) lay(P[name], own[name]);
+      return;
+    }
+    const metal = new THREE.Color(hex).getHex();
+    lay(P.orange, { base: 0x1b1c21, shade: 0x101115, tone: 0x09090c, core: 0x030304, line: 0x8a8f99, spec: 0xc9ced6 });
+    lay(P.armour, { shade: 0xc3c6cd, tone: 0x9a9ea8 });
+    lay(P.red, { base: 0xffffff });
+    lay(P.green, { base: metal });
+  }
+
   const ink = new THREE.ShaderMaterial({
     vertexShader: inkVert,
     fragmentShader: inkFrag,
@@ -442,7 +461,7 @@ export function createClassicMech() {
     root, update, foot, setView, reset, dispose,
     ready: Promise.resolve(),
     setTint() {},
-    setTrim() {},
+    setTrim,
     anchors: () => 0,
     anchorCount: 0,
     deploy: 0

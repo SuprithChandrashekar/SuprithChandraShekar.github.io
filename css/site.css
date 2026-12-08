@@ -369,7 +369,7 @@ html[data-showcase] .keys {
   position: fixed; z-index: 10;
   /* top right, clear of the name on the left */
   top: calc(var(--nav-h) + 14px); right: var(--pad);
-  width: max-content; max-width: min(46vw, calc(100vw - 2 * var(--pad)));
+  width: max-content; max-width: min(40vw, calc(100vw - 2 * var(--pad)));
   margin: 0; padding: 9px 14px;
   background: var(--black); color: var(--grey-text);
   font-family: "Archivo Condensed", sans-serif; font-weight: 600;
