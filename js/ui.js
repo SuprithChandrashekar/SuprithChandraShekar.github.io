@@ -70,10 +70,11 @@ function infoHTML(c) {
     <div class="contact">
       ${c.identity.links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l.href)}>${esc(l.label)}</a>`).join("")}
     </div>
+    ${c.runner && c.runner.credit ? `<p class="credit">${esc(c.runner.credit)}</p>` : ""}
   `;
 }
 
-export function createUI({ content, onJump, onRestart, onBg }) {
+export function createUI({ content, onJump, onRestart, onBg, onSound = () => {}, onTheme = () => {}, onLight = () => {}, onMech = () => {} }) {
   const root = document.documentElement;
   const sectors = content.sectors;
 
@@ -122,6 +123,7 @@ export function createUI({ content, onJump, onRestart, onBg }) {
   $("restart").addEventListener("click", onRestart);
 
   /* Background colour */
+  let themed = false;      // whether the guest look is on, set further down
   const picker = $("bg");
   const hexOut = $("bg-hex");
   const applyBg = (hex, save) => {
@@ -137,13 +139,75 @@ export function createUI({ content, onJump, onRestart, onBg }) {
     picker.value = h;
     hexOut.textContent = h.toUpperCase();
     onBg(h, dark ? "#000000" : "#ffffff");
-    if (save) { try { localStorage.setItem("run-bg", h); } catch (e) { /* storage unavailable, the colour just won't persist */ } }
+    // a colour picked while the guest look is on is not kept as the page's own
+    if (save && !themed) { try { localStorage.setItem("run-bg", h); } catch (e) { /* storage unavailable, the colour just won't persist */ } }
   };
   picker.addEventListener("input", () => applyBg(picker.value, true));
   // double click the label to return to the house blue
   picker.closest("label").addEventListener("dblclick", (e) => { e.preventDefault(); applyBg(DEFAULT_BG, true); });
   let saved = DEFAULT_BG;
   try { saved = localStorage.getItem("run-bg") || DEFAULT_BG; } catch (e) { /* ignore */ }
+
+  /* The guest look: a second colour scheme for one audience. Its switch is only shown on
+     a link that asks for it by name, and that link opens with it on. */
+  const guest = content.theme && typeof content.theme === "object" ? content.theme : null;
+  const invited = Boolean(guest && guest.key && new URLSearchParams(location.search).get("for") === guest.key);
+  const themeBtn = $("theme");
+  function setTheme(want) {
+    themed = Boolean(want && invited);
+    if (themed) root.dataset.theme = guest.key;
+    else delete root.dataset.theme;
+    themeBtn.setAttribute("aria-pressed", String(themed));
+    applyBg(themed ? guest.bg : saved, false);
+    onTheme(themed ? guest : null);
+  }
+  if (invited) {
+    // "look" is dropped from the label on a narrow screen, where the bar has no room for it
+    themeBtn.innerHTML = `${esc(guest.label || guest.key)}<i> look</i>`;
+    themeBtn.hidden = false;
+    root.dataset.guest = guest.key;
+    themeBtn.addEventListener("click", () => {
+      // going back to the house look returns to whatever colour the page had
+      try { saved = localStorage.getItem("run-bg") || DEFAULT_BG; } catch (e) { /* ignore */ }
+      setTheme(!themed);
+    });
+  }
+
+  /* The bar of switches and the speed and distance readout share the bottom edge. On a
+     narrow screen the bar can reach the readout's corner, and then the readout steps aside.
+     The bar can also wrap onto a second row there, so the page is told how tall it is. */
+  const bar = document.querySelector(".controls");
+  const readout = document.querySelector(".telemetry");
+  function fitBar() {
+    root.style.setProperty("--bar-h", `${bar.offsetHeight}px`);
+    const tight = bar.getBoundingClientRect().left < readout.getBoundingClientRect().right + 8;
+    if (tight) root.dataset.tight = "";
+    else delete root.dataset.tight;
+  }
+  if (bar && readout) {
+    if ("ResizeObserver" in window) {
+      const watch = new ResizeObserver(fitBar);
+      watch.observe(bar);
+      watch.observe(readout);
+    }
+    window.addEventListener("resize", fitBar);
+    fitBar();
+  }
+
+  /* Which mech runs. Pressed means the new one. The page answers through setMech. */
+  const mechBtn = $("mech");
+  mechBtn.addEventListener("click", () => onMech(mechBtn.getAttribute("aria-pressed") !== "true"));
+  function setMech(isNew) {
+    mechBtn.setAttribute("aria-pressed", String(isNew));
+  }
+
+  /* Sound. The button asks. The page answers through setSound once it knows. */
+  const soundBtn = $("sound");
+  soundBtn.addEventListener("click", () => onSound(soundBtn.getAttribute("aria-pressed") !== "true"));
+  function setSound(on) {
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundBtn.querySelector("b").textContent = on ? "on" : "off";
+  }
 
   /* Start lights */
   const lamps = [...document.querySelectorAll(".lights i")];
@@ -152,9 +216,10 @@ export function createUI({ content, onJump, onRestart, onBg }) {
     const run = ++lightsRun;
     lamps.forEach((l) => l.classList.remove("on"));
     await wait(260);
-    for (const l of lamps) {
+    for (let i = 0; i < lamps.length; i++) {
       if (run !== lightsRun) return false;
-      l.classList.add("on");
+      lamps[i].classList.add("on");
+      onLight(i + 1);
       await wait(300);
     }
     await wait(380 + Math.random() * 420);
@@ -231,5 +296,11 @@ export function createUI({ content, onJump, onRestart, onBg }) {
     heroCopy.style.opacity = "1";
   }
 
-  return { update, lights, inlineInfo, initBg: () => applyBg(saved, false), cancelLights: () => { lightsRun++; lamps.forEach((l) => l.classList.remove("on")); } };
+  return {
+    update, lights, inlineInfo, setSound, setMech,
+    offerSound: () => { soundBtn.hidden = false; },
+    offerMech: () => { mechBtn.hidden = false; },
+    initBg: () => { if (invited) setTheme(true); else applyBg(saved, false); },
+    cancelLights: () => { lightsRun++; lamps.forEach((l) => l.classList.remove("on")); }
+  };
 }

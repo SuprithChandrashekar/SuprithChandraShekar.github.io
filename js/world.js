@@ -156,7 +156,8 @@ function roundedRect(w, h, r) {
   return s;
 }
 
-/* A small black studio with white softboxes, baked to a reflection map for the dials. */
+/* A small black studio with white softboxes, baked to a reflection map for the dials.
+   Returns the baked render target: its texture is the map. */
 function studio(renderer) {
   const env = new THREE.Scene();
   env.background = new THREE.Color(0x030303);
@@ -176,10 +177,10 @@ function studio(renderer) {
   lamp(14, 3, [0, 3, 8], [0, Math.PI, 0], 1.6);
   lamp(30, 30, [0, -5, 0], [-Math.PI / 2, 0, 0], 0.35);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const tex = pmrem.fromScene(env, 0.02).texture;
+  const target = pmrem.fromScene(env, 0.02);
   pmrem.dispose();
   env.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-  return tex;
+  return target;
 }
 
 /* ---------- world ---------- */
@@ -472,7 +473,8 @@ export function createWorld({ scene, renderer, content, lite = false }) {
   });
 
   /* Station 3: metal dials */
-  const envMap = studio(renderer);
+  let bake = studio(renderer);
+  const envMap = bake.texture;
   const steel = new THREE.MeshStandardMaterial({ color: 0xd4d4d4, metalness: 1, roughness: 0.3, envMap, envMapIntensity: 1.1, bumpMap: knurl(), bumpScale: 2.2, side: THREE.DoubleSide });
   const polished = new THREE.MeshStandardMaterial({ color: 0xe6e6e6, metalness: 1, roughness: 0.12, envMap, envMapIntensity: 1.15, side: THREE.DoubleSide });
   const gunmetal = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 1, roughness: 0.4, envMap, envMapIntensity: 1.0 });
@@ -633,5 +635,18 @@ export function createWorld({ scene, renderer, content, lite = false }) {
     if (glassMat.isMeshPhysicalMaterial) glassMat.color.set(s.r < 0.5 ? 0x62666d : 0xb4b8c0);
   }
 
-  return { update, setInk, layoutFinale, length: LENGTH };
+  /* Bake the reflections again. A graphics context that was lost and given back has
+     forgotten them, and the dials and glass would come back black. */
+  function rebake() {
+    const old = bake;
+    bake = studio(renderer);
+    for (const m of [steel, polished, gunmetal, glassMat]) {
+      if (!m.envMap) continue;
+      m.envMap = bake.texture;
+      m.needsUpdate = true;
+    }
+    old.dispose();
+  }
+
+  return { update, setInk, layoutFinale, rebake, length: LENGTH };
 }
