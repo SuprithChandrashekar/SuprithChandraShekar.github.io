@@ -6,7 +6,11 @@
    Keys: Right, Down, Space, Enter or Page Down for the next piece. Left, Up or Page Up to go
    back. 1 to 6 jump to a sector. R or Home restarts for the next visitor. Q or End shows the
    LinkedIn code full screen. M switches the mech, S the sound, F full screen.
-   A presentation clicker sends Page Down and Page Up, so it works as it is. */
+   A presentation clicker sends Page Down and Page Up, so it works as it is.
+
+   Hands-free: add &auto to the address, or press A, and the page walks itself through
+   every stop, waits at the finish long enough for the code to be scanned, and starts
+   again. Any other walk-through key, the wheel or a touch hands control back. */
 
 import { LENGTH, STATIONS } from "./world.js";
 
@@ -45,7 +49,7 @@ export function stops(content) {
   return list;
 }
 
-export function createShowcase({ content, on, reduced = false, getP, restart, jump, openCode, closeCode, codeOpen, press }) {
+export function createShowcase({ content, on, reduced = false, auto: startAuto = 0, getP, restart, jump, openCode, closeCode, codeOpen, press }) {
   const root = document.documentElement;
   const box = document.getElementById("beat");
   const hint = document.getElementById("keys");
@@ -69,8 +73,38 @@ export function createShowcase({ content, on, reduced = false, getP, restart, ju
     const share = Math.abs(to - from) / maxScroll();
     glide = { from, to, t0: performance.now(), ms: 850 + Math.min(1500, share * 5200) };
   }
-  // the visitor's own scrolling always wins over a move in progress
-  for (const ev of ["wheel", "touchstart", "pointerdown"]) window.addEventListener(ev, () => { glide = null; }, { passive: true });
+  /* Hands-free play. Each stop is held for about as long as its caption takes to read. */
+  let auto = false;
+  let rate = 1;           // tests run it faster
+  let held = 0;
+  let tick = performance.now();
+  const hintWas = hint ? hint.innerHTML : "";
+  const count = (s) => String(s || "").split(/\s+/).filter(Boolean).length;
+  const hold = (s) => {
+    if (s.id === "start") return 7;        // the lights, the launch and the title
+    if (s.id === "finish") return 14;      // long enough to scan the code
+    return Math.min(11, Math.max(4, 2.2 + 0.3 * (count(s.head) + count(s.line) + count(s.mark))));
+  };
+  function setAuto(want, speed = 1) {
+    auto = Boolean(want);
+    rate = speed > 0 ? speed : 1;
+    held = 0;
+    if (auto) root.dataset.auto = "";
+    else delete root.dataset.auto;
+    if (!hint) return;
+    if (auto) {
+      hint.innerHTML = "<b>A</b> playing by itself. Any key takes over";
+      hint.classList.remove("gone");
+    } else {
+      hint.innerHTML = hintWas;
+      hint.classList.toggle("gone", used);
+    }
+  }
+
+  // the visitor's own scrolling always wins over a move in progress, and over hands-free play
+  for (const ev of ["wheel", "touchstart", "pointerdown"]) {
+    window.addEventListener(ev, () => { glide = null; if (auto) setAuto(false); }, { passive: true });
+  }
 
   function sync(p) {
     // after scrolling by hand: pick up the walk-through from wherever the page now is
@@ -107,6 +141,17 @@ export function createShowcase({ content, on, reduced = false, getP, restart, ju
 
   /* Called every frame with the runner's place on the runway. */
   function frame(p) {
+    const now = performance.now();
+    const dt = Math.min(0.25, (now - tick) / 1000);
+    tick = now;
+    if (auto && !glide && !codeOpen() && !document.querySelector("dialog[open]") && Math.abs(list[k].p - p) <= NEAR) {
+      held += dt * rate;
+      if (held >= hold(list[k])) {
+        held = 0;
+        if (k >= list.length - 1) { k = 0; restart(); }
+        else { k += 1; moveTo(list[k].p); }
+      }
+    }
     if (glide) {
       const x = Math.min(1, (performance.now() - glide.t0) / glide.ms);
       window.scrollTo(0, glide.from + (glide.to - glide.from) * ease(x));
@@ -135,6 +180,14 @@ export function createShowcase({ content, on, reduced = false, getP, restart, ju
     if (document.querySelector("dialog[open]")) return;
     // Space and Enter belong to a button or link that has the focus
     if ((key === " " || key === "Enter") && onControl(e.target)) return;
+    if (key === "a") {
+      e.preventDefault();
+      used = true;
+      setAuto(!auto);
+      return;
+    }
+    const steering = ["ArrowRight", "ArrowDown", "PageDown", " ", "Enter", "ArrowLeft", "ArrowUp", "PageUp", "Backspace", "r", "Home", "q", "End"].includes(key) || (key >= "1" && key <= "6");
+    if (auto && steering) setAuto(false);
     let did = true;
     if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(key)) go(1);
     else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(key)) go(-1);
@@ -173,5 +226,7 @@ export function createShowcase({ content, on, reduced = false, getP, restart, ju
   window.addEventListener("pointermove", wake, { passive: true });
   wake();
 
-  return { on: true, frame, stops: list, go, get at() { return k; }, get moving() { return Boolean(glide); } };
+  if (startAuto) setAuto(true, startAuto);
+
+  return { on: true, frame, stops: list, go, setAuto, get auto() { return auto; }, get at() { return k; }, get moving() { return Boolean(glide); } };
 }

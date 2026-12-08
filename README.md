@@ -154,6 +154,7 @@ For showing the page to someone in person. Add `?showcase` to the address.
 - `1` to `6` jump to a sector. `R` or Home restarts for the next visitor.
 - `Q` or End shows the LinkedIn code full screen. `M` switches the mech, `S` the sound, `F` full screen.
 - Scrolling by hand still works, and the captions follow.
+- Hands-free: `?showcase&auto`, or press `A`. The page walks itself through every stop, holds each for about as long as its caption takes to read, waits 14 seconds at the finish for the code to be scanned, and starts again. Any other key, the wheel or a touch hands control back.
 - It opens in the second look (red page, silver trim) with the new mech. `?showcase&mech=classic` keeps the first mech.
 - The screen is kept awake and the pointer hides after three still seconds.
 - The stops are built from `js/content.js`: every build, number, dial and route stop, then the `proof` items at their stop.

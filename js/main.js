@@ -350,6 +350,8 @@ async function boot() {
   const stage = createShowcase({
     content: SITE,
     on: showcase,
+    // ?showcase&auto plays by itself. A number after it is a speed, for tests
+    auto: params.has("auto") ? parseFloat(params.get("auto")) || 1 : 0,
     reduced: reduced || still,
     getP: scrollP,
     restart: () => restart(),
