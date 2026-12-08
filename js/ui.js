@@ -19,6 +19,14 @@ function infoHTML(c) {
 
     <h3>The short version</h3>
     ${c.about.map((p) => `<p>${esc(p)}</p>`).join("")}
+    ${c.proof && c.proof.items && c.proof.items.length ? `
+    <h3>${esc(c.proof.org)}</h3>
+    ${c.proof.items.map((x) => `
+      <article class="entry">
+        <h4>${esc(x.title)}</h4>
+        <p>${esc(x.did)}</p>
+        <p class="thread">${esc(x.result)}</p>
+      </article>`).join("")}` : ""}
 
     <h3>Route</h3>
     ${route.map((r) => `
@@ -115,7 +123,9 @@ export function createUI({ content, onJump, onRestart, onBg, onSound = () => {},
   const fin = $("finish");
   $("finish-links").innerHTML =
     content.identity.links.map((l) => `<a href="${esc(l.href)}"${linkAttrs(l.href)} tabindex="-1">${esc(l.label)}</a>`).join("") +
-    `<button type="button" id="finish-info" tabindex="-1">Full info</button>`;
+    `<button type="button" id="finish-info" tabindex="-1">Full info</button>` +
+    // shown by the page in showcase mode, where it opens the code full screen
+    `<button type="button" id="finish-code" tabindex="-1" hidden>Show code</button>`;
   $("finish-info").addEventListener("click", () => openInfo());
   const finishFocusables = [...fin.querySelectorAll("a, button")];
 
@@ -151,7 +161,9 @@ export function createUI({ content, onJump, onRestart, onBg, onSound = () => {},
   /* The guest look: a second colour scheme for one audience. Its switch is only shown on
      a link that asks for it by name, and that link opens with it on. */
   const guest = content.theme && typeof content.theme === "object" ? content.theme : null;
-  const invited = Boolean(guest && guest.key && new URLSearchParams(location.search).get("for") === guest.key);
+  // a link that names the look opens in it, and so does showcase mode
+  const asked = new URLSearchParams(location.search);
+  const invited = Boolean(guest && guest.key && (asked.get("for") === guest.key || asked.has("showcase")));
   const themeBtn = $("theme");
   function setTheme(want) {
     themed = Boolean(want && invited);

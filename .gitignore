@@ -19,3 +19,6 @@ desktop.ini
 *.swp
 .idea/
 .vscode/
+
+# Private specifics for showing the page in person. Read only on localhost in showcase mode.
+js/content.local.js

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Suprith Chandra Shekar | Industrial engineer</title>
-  <meta name="description" content="Industrial engineer. Quality engineering intern at Tesla, former Deloitte consultant, M.S. at UIUC. I take the part that isn't allowed to fail." />
+  <title>Suprith Chandra Shekar | Quality engineer</title>
+  <meta name="description" content="Quality engineering intern on Tesla Megapack, former Deloitte consultant, M.S. Industrial Engineering at UIUC. Open to full-time quality engineering roles from June 2027." />
   <meta name="theme-color" content="#2260d9" />
   <meta property="og:title" content="Suprith Chandra Shekar" />
   <meta property="og:description" content="It started with brakes. I take the part that isn't allowed to fail." />
@@ -19,7 +19,7 @@
   <noscript>
     <style>
       #track, #title, #scene, .skip, .lights, .sectors, .lap, .btn-info, .hero-copy,
-      .caption, .finish, .telemetry, .controls { display: none !important; }
+      .caption, .beat, .keys, .code, .finish, .telemetry, .controls { display: none !important; }
     </style>
   </noscript>
 
@@ -66,13 +66,21 @@
     </section>
 
     <p class="caption" id="caption" aria-live="polite"></p>
+    <p class="beat" id="beat" aria-live="polite"></p>
 
     <section class="finish" id="finish" aria-hidden="true">
       <h2 class="sr-only" id="finish-line"></h2>
       <p class="finish-sub" id="finish-sub"></p>
       <div class="finish-links" id="finish-links"></div>
     </section>
+
+    <aside class="code" id="code" hidden>
+      <button class="code-face" id="code-open" type="button" aria-label="Show the code full screen"></button>
+      <p class="code-cap"><b id="code-label"></b><span id="code-url"></span></p>
+    </aside>
   </main>
+
+  <p class="keys" id="keys" hidden aria-hidden="true"><b>&rarr;</b> next <b>&larr;</b> back <b>R</b> restart <b>Q</b> code <b>F</b> full screen</p>
 
   <aside class="telemetry" id="telemetry" aria-hidden="true">
     <div class="tel"><span>Speed</span><b id="spd">000</b><i>km/h</i></div>
@@ -92,6 +100,12 @@
     <button class="btn-restart" id="restart" type="button">RESTART</button>
   </div>
 
+  <dialog class="code-sheet" id="code-sheet" aria-labelledby="code-label-big">
+    <div class="code-big" id="code-big"></div>
+    <p class="code-cap"><b id="code-label-big"></b><span id="code-url-big"></span></p>
+    <button class="sheet-close" id="code-close" type="button">Close</button>
+  </dialog>
+
   <dialog class="sheet" id="info" aria-labelledby="info-title">
     <div class="sheet-bar">
       <span class="sheet-tag">Session info</span>
@@ -106,11 +120,11 @@
   <noscript>
     <div class="noscript">
       <h2>Suprith Chandra Shekar</h2>
-      <p>Industrial engineer. Quality engineering intern at Tesla, former Deloitte consultant, M.S. Industrial Engineering at UIUC. I take the part that isn't allowed to fail.</p>
-      <p>On a 60-member race team I owned the brakes and the quality gate. At Deloitte I wrote the phase gates for a 200-person ServiceNow programme, then owned release governance across 30+ system interfaces. At Tesla I work on Megapack quality.</p>
+      <p>Quality engineering intern on Tesla Megapack, former Deloitte consultant, M.S. Industrial Engineering at UIUC in May 2027. I take the part that isn't allowed to fail.</p>
+      <p>On a 60-member race team I owned the brakes and the quality gate. At Deloitte I wrote the phase gates for a 200-person ServiceNow programme, then owned release governance across 30+ system interfaces. At Tesla I run containments, gage and capability studies, and build the dashboards my team works from. I'm looking for a full-time quality engineering role from June 2027.</p>
       <p>This page is a 3D scroll piece and needs JavaScript to run. You can find me here:</p>
       <ul>
-        <li><a href="https://linkedin.com/in/suprith-c-shekar">LinkedIn</a></li>
+        <li><a href="https://www.linkedin.com/in/suprith-c-shekar">LinkedIn</a></li>
         <li><a href="https://github.com/SuprithChandrashekar">GitHub</a></li>
         <li><a href="https://voltbroker.vercel.app">VoltBroker</a></li>
       </ul>

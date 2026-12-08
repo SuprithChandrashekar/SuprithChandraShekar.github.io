@@ -6,6 +6,14 @@ import { cardFront, cardBlurb, cardTools, hudPlate, knobPlate, KNOB_PLATE, glass
 import { rasterText, halftoneDots } from "./halftone.js";
 
 export const LENGTH = 540; // runway units from the blocks to the finish
+// Where each station's first piece stands, in runway units, and the gap to the next one.
+// Showcase mode stops the runner in front of each piece, so it reads these too.
+export const STATIONS = {
+  builds: { first: 76, gap: 21 },
+  numbers: { first: 212, gap: 18 },
+  method: { first: 338, gap: 21 },
+  route: { first: 432, gap: 17 }
+};
 
 const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -377,7 +385,7 @@ export function createWorld({ scene, renderer, content, lite = false }) {
   const cardGeo = new THREE.BoxGeometry(6.4, 4.0, 0.07);
   content.builds.forEach((b, i) => {
     const side = i % 2 === 0 ? -1 : 1;
-    const d = 76 + i * 21;
+    const d = STATIONS.builds.first + i * STATIONS.builds.gap;
     const g = new THREE.Group();
     g.position.set(side * 7.4, 0, -d);
     g.rotation.y = -side * 0.52;
@@ -439,7 +447,7 @@ export function createWorld({ scene, renderer, content, lite = false }) {
   const arcs = [arcGeo(R - 0.5, 0.2, 1.5), arcGeo(R - 0.5, 2.4, 3.3), arcGeo(R - 0.5, 4.2, 5.6), arcGeo(R - 0.9, 1.0, 2.6), arcGeo(R - 0.9, 3.8, 4.4)];
 
   content.numbers.forEach((n, i) => {
-    const d = 212 + i * 18;
+    const d = STATIONS.numbers.first + i * STATIONS.numbers.gap;
     const side = i % 2 === 0 ? -1 : 1;
     const g = new THREE.Group();
     g.position.set(0, CY, -d);
@@ -493,7 +501,7 @@ export function createWorld({ scene, renderer, content, lite = false }) {
 
   content.method.forEach((mth, i) => {
     const side = i % 2 === 0 ? 1 : -1;
-    const d = 338 + i * 21;
+    const d = STATIONS.method.first + i * STATIONS.method.gap;
     const g = new THREE.Group();
     g.position.set(side * 6.6, 3.05, -d);
     g.rotation.set(0, -side * 0.6, 0);
@@ -559,7 +567,7 @@ export function createWorld({ scene, renderer, content, lite = false }) {
 
   content.route.forEach((rt, i) => {
     const side = i % 2 === 0 ? -1 : 1;
-    const d = 432 + i * 17;
+    const d = STATIONS.route.first + i * STATIONS.route.gap;
     const g = new THREE.Group();
     g.position.set(side * 6.1, 3.15, -d);
     g.rotation.y = -side * 0.5;
