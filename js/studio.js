@@ -4,7 +4,8 @@ import * as THREE from "three";
 
 /* The runner is lit only by this small studio: strip lights and soft boxes that show up as
    reflections in its surfaces. The floor glow takes the page's background colour.
-   Returns a reflection map to set as a material's envMap. */
+   Returns the baked render target. Set its texture as a material's envMap, and dispose the
+   target itself when it is replaced: freeing only the texture leaves the rest on the GPU. */
 export function studio(renderer, tint) {
   const env = new THREE.Scene();
   env.background = new THREE.Color(0x07090d);
@@ -27,10 +28,10 @@ export function studio(renderer, tint) {
   lamp(16, 3, [0, 6, 9], [0, Math.PI, 0], 3, [0.7, 0.8, 1]);
   lamp(40, 40, [0, -4, 0], [-Math.PI / 2, 0, 0], 0.35, t);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const tex = pmrem.fromScene(env, 0.03).texture;
+  const target = pmrem.fromScene(env, 0.03);
   pmrem.dispose();
   env.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
-  return tex;
+  return target;
 }
 
 const shared = {

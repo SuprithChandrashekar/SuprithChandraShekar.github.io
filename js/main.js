@@ -289,7 +289,9 @@ async function boot() {
       cadence: 1 + speed * 0.4,
       launch,
       boost,
-      phase: reduced ? p * LENGTH * 0.9 + 1.2 : null
+      phase: reduced ? p * LENGTH * 0.9 + 1.2 : null,
+      // with reduced motion nothing moves unless the page is scrolled
+      still: still || reduced
     });
     if (landed && !reduced && p < 0.985) fx.strike(mech.foot(landed, footPos));
 

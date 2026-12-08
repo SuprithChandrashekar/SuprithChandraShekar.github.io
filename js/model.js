@@ -333,7 +333,7 @@ export function createModelRunner({ renderer, tint = 0x2260d9, spec = {}, files 
 
   const cfg = { ...RUNNER_DEFAULTS, ...spec };
   const tintColor = new THREE.Color(tint);
-  let envMap = studio(renderer, tintColor);
+  let bake = studio(renderer, tintColor);
   let m = null;              // set once the file is in
   let go = 0;                // 0 on the blocks, 1 at full sprint
   let glide = 0;             // clock for the hover bob
@@ -502,7 +502,7 @@ export function createModelRunner({ renderer, tint = 0x2260d9, spec = {}, files 
   }
 
   function assemble(loaded) {
-    const { triangles, lit } = dress(loaded.object, envMap);
+    const { triangles, lit } = dress(loaded.object, bake.texture);
     if (triangles === 0) throw new Error("This file has no geometry to show.");
     fit.add(loaded.object);
     let skinned = false;
@@ -643,9 +643,9 @@ export function createModelRunner({ renderer, tint = 0x2260d9, spec = {}, files 
   function setTint(hex) {
     if (tintColor.getHex() === new THREE.Color(hex).getHex()) return;
     tintColor.set(hex);
-    const old = envMap;
-    envMap = studio(renderer, tintColor);
-    if (m) for (const mat of m.lit) { mat.envMap = envMap; mat.needsUpdate = true; }
+    const old = bake;
+    bake = studio(renderer, tintColor);
+    if (m) for (const mat of m.lit) { mat.envMap = bake.texture; mat.needsUpdate = true; }
     old.dispose();
   }
 
@@ -667,14 +667,14 @@ export function createModelRunner({ renderer, tint = 0x2260d9, spec = {}, files 
   }
 
   function dispose() {
-    envMap.dispose();
+    bake.dispose();
     if (!m) return;
     if (m.mixer) m.mixer.stopAllAction();
     m.object.traverse((o) => {
       if (!o.isMesh) return;
       o.geometry.dispose();
       for (const mat of Array.isArray(o.material) ? o.material : [o.material]) {
-        for (const value of Object.values(mat)) if (value && value.isTexture && value !== envMap) value.dispose();
+        for (const value of Object.values(mat)) if (value && value.isTexture && value !== bake.texture) value.dispose();
         mat.dispose();
       }
     });

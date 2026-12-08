@@ -96,7 +96,8 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
   const root = new THREE.Group();
   root.scale.setScalar(SCALE);
   const tintColor = new THREE.Color(tint);
-  let P = paints(studio(renderer, tintColor));
+  let bake = studio(renderer, tintColor);
+  let P = paints(bake.texture);
 
   let rig = null;            // built when the model arrives
   let s = 1.2;               // stride phase, 2*PI per two steps
@@ -135,7 +136,9 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
     };
     const dress = (o, left) => o.traverse((m) => {
       if (!m.isMesh) return;
-      const name = left && m.material.name === "lampGreen" ? "lampRed" : m.material.name;
+      // a part hung once already carries its paint's name, its material no longer does
+      const was = m.userData.paint ?? m.material.name;
+      const name = left && was === "lampGreen" ? "lampRed" : was;
       m.material = P[name] || m.material;
       m.userData.paint = name;
       m.frustumCulled = false;
@@ -278,21 +281,22 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
 
   /* Advance the cycle. dt in seconds. cadence scales stride rate. launch is the target
      for the blend from the blocks to the sprint. boost, 0 to 1, spreads the blades and
-     lengthens the exhaust. Pass phase to drive the cycle by hand, and still to hold the
-     exhaust steady. Returns "L" or "R" on the frame that foot lands, otherwise null. */
+     lengthens the exhaust. Pass phase to drive the cycle by hand. Pass still to stop
+     everything that moves by itself: the launch blend, the blades, the exhaust flicker
+     and the rain light. Returns "L" or "R" on the frame that foot lands, otherwise null. */
   function update(dt, { cadence = 1, launch = 1, phase = null, boost = 0, still = false } = {}) {
     if (!rig) return null;
     go += (launch - go) * (1 - Math.exp(-dt * (launch > go ? 5.5 : 9)));
-    if (Math.abs(launch - go) < 0.004) go = launch;
+    if (still || Math.abs(launch - go) < 0.004) go = launch;
     const g = ease(go);
     const before = s;
     if (phase !== null) s = phase;
     else s += dt * RATE * cadence * g;
 
     // blades: quick to open, slow to fold, and never quite shut at a sprint
-    const want = Math.max(boost, 0.14 * g);
+    const want = still ? boost : Math.max(boost, 0.14 * g);
     deploy += (want - deploy) * (1 - Math.exp(-dt * (want > deploy ? 7 : 2.2)));
-    if (Math.abs(want - deploy) < 0.002) deploy = want;
+    if (still || Math.abs(want - deploy) < 0.002) deploy = want;
     setBlades(ease(deploy));
 
     clock += dt;
@@ -301,7 +305,7 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
       if (!still) flick = 0.82 + Math.random() * 0.36;
     }
     // the rain light on the back flashes while the mech is at speed, as a race car's does
-    blink = (blink + dt * 4) % 1;
+    blink = (blink + dt * 2.5) % 1;
     P.lampRain.color.setHex(still || g < 0.5 || blink < 0.5 ? 0xff2a2a : 0x3a0606);
     for (const f of rig.flames) {
       const power = f.boostOnly ? Math.max(0, deploy - 0.3) / 0.7 : 0.3 + 0.7 * deploy;
@@ -342,9 +346,10 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
   function setTint(hex) {
     if (tintColor.getHex() === new THREE.Color(hex).getHex()) return;
     tintColor.set(hex);
-    const old = P.armour.envMap;
-    const envMap = studio(renderer, tintColor);
-    for (const m of Object.values(P)) if (m.envMap) { m.envMap = envMap; m.needsUpdate = true; }
+    // the bake is a render target. Freeing only its texture would leave the rest on the GPU
+    const old = bake;
+    bake = studio(renderer, tintColor);
+    for (const m of Object.values(P)) if (m.envMap) { m.envMap = bake.texture; m.needsUpdate = true; }
     old.dispose();
   }
 
@@ -357,7 +362,7 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
 
   /* Free the model and its paint, for when another runner takes over. */
   function dispose() {
-    P.armour.envMap.dispose();
+    bake.dispose();
     for (const m of Object.values(P)) m.dispose();
     root.traverse((o) => {
       if (o.isMesh && o.geometry !== flameOuterGeo && o.geometry !== flameInnerGeo) o.geometry.dispose();
