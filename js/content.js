@@ -21,11 +21,24 @@ export const SITE = {
     cue: "Scroll to run"
   },
 
-  /* The runner. "apex" is the built-in mech. To run your own model, put its file in
-     assets/models/ and give the path here. Open the page with ?fit on the address to
-     adjust these in the browser and copy the result. The README has the details. */
+  /* Sound. The page is silent until a visitor presses SOUND. Each level runs from 0 to 1.5,
+     and 0 turns that layer off. Open the page with ?mix on the address to hear each sound
+     and set these by ear. */
+  sound: { volume: 0.8, effects: 1, engine: 1, music: 1 },
+
+  /* A second look for one audience. Its switch is only shown on a link that ends in
+     ?for=austin, and that link opens in this look. Nobody else is offered it.
+     bg is the page colour, trim replaces the mech's gold, and electric gives the runner
+     the whine of a motor in place of its engine hum. */
+  theme: { key: "austin", label: "Austin", bg: "#b3141d", trim: "#dfe3e8", electric: true },
+
+  /* The runner. "classic" is the first mech and "apex" the black and gold one. Whichever
+     is named here is the one visitors meet, and NEW MECH in the bottom bar switches between
+     the two. To run your own model, put its file in assets/models/ and give the path here.
+     Open the page with ?fit on the address to adjust these in the browser and copy the
+     result. The README has the details. */
   runner: {
-    model: "apex",
+    model: "classic",
     yaw: 180,        // degrees to turn the model so it faces down the runway
     tilt: 0,         // degrees to tip it upright, for files that arrive lying down
     height: 3.2,     // how tall it stands, in world units. The mech is 3.2

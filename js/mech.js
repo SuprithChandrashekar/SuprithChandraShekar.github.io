@@ -342,6 +342,14 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
     return n;
   }
 
+  /* Swap the gold trim and visor for another metal, or pass null for the gold again. */
+  const gold = { trim: P.gold.color.getHex(), visor: P.visor.color.getHex() };
+  function setTrim(hex) {
+    const plain = hex === null || hex === undefined;
+    P.gold.color.set(plain ? gold.trim : hex);
+    P.visor.color.set(plain ? gold.visor : hex);
+  }
+
   /* Re-bake the reflections when the page's background colour changes. With again set
      they are baked even for the same colour, which a restored graphics context needs. */
   function setTint(hex, again = false) {
@@ -373,5 +381,5 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
   const ready = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL).then(assemble);
   ready.catch((e) => console.error("The mech model did not load.", e));
 
-  return { root, update, foot, anchors, anchorCount: 6, setTint, reset, ready, dispose, get deploy() { return deploy; } };
+  return { root, update, foot, anchors, anchorCount: 6, setTint, setTrim, reset, ready, dispose, get deploy() { return deploy; } };
 }

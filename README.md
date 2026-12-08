@@ -31,10 +31,13 @@ index.html              page shell, navbar, INFO dialog, import map
 css/site.css            all styling
 js/content.js           all copy and data
 js/main.js              boot, scroll, render loop
-js/mech.js              the built-in runner: loads the mech, paints it, runs the sprint cycle
+js/mech-classic.js      the first mech: built in code, drawn flat with an ink line, an eight-drawing sprint
+js/mech.js              the new mech, Apex: loads its model, paints it, runs the sprint cycle
 js/model.js             any other runner: loads a model file, fits it, lights it, animates it
 js/fit.js               the model panel, and files dropped on the page
 js/studio.js            the baked studio lighting and finish both runners share
+js/audio.js             every sound, made in the browser, and the SOUND switch
+js/mix.js               the sound mixer
 js/fx.js                focus lines, dust puffs and arcs
 js/world.js             runway, dust, finale letters, the four stations
 js/rig.js               camera path, keyed to scroll position
@@ -49,9 +52,19 @@ fonts/                  Archivo in three widths (SIL OFL 1.1)
 projects/, assets/      the existing case-study pages, unchanged
 ```
 
+## Two mechs and a switch
+
+Two mechs come with the site. `classic` is the first one, off-white with orange shoulders and drawn like a frame of manga. `apex` is the black and gold one built in Blender.
+
+- `runner.model` in `js/content.js` names the one visitors meet. It ships as `classic`.
+- NEW MECH in the bottom bar switches to the other one and back. The button is white while the new mech is running.
+- A visitor's choice is kept in their browser for their next visit.
+- A link can ask for one: end it in `?mech=apex` or `?mech=classic`. That wins over a kept choice.
+- The new mech is a file of about 1 MB and is only fetched when someone asks for it. If it cannot be loaded, the first mech runs.
+
 ## Run your own model
 
-The runner is a slot. The built-in mech, `apex`, fills it by default. Any model file can take its place.
+The runner is a slot. One of the two mechs fills it by default. Any model file can take its place.
 
 Try one first. Nothing is saved by this.
 
@@ -114,6 +127,28 @@ A plain `.glb` needs nothing extra. The readers for the other formats are fetche
 - A loaded model gets the studio lighting, the dust and the focus lines. The blades, exhaust and arcs belong to the mech.
 - If the file named in `js/content.js` cannot be loaded, the mech runs in its place and the reason is in the browser console.
 
+## Sound
+
+The page is silent until a visitor presses SOUND in the bottom bar. No audio is loaded or started before that. Sound stops when the tab is hidden and is off again on the next visit.
+
+Every sound is made in the browser from oscillators and noise, in `js/audio.js`. There are no audio files.
+
+- Start lights beep over a rising build-up, and the launch is a hit with a rush of air.
+- Footsteps follow the runner's feet. The engine and the air follow the scroll speed, and drop away when the page is left alone.
+- Crossing into a sector rings a chime that climbs sector by sector. The finish is a chord.
+- Buttons, INFO and RESTART have small sounds of their own.
+- A soft music bed in D major fills out as the scroll speeds up and thins when it stops.
+
+The mix is quiet on purpose. A whole run measures about -26 LUFS, where music is usually mastered near -14.
+
+To change it, set the four levels in the `sound` block of `js/content.js`. Each runs from 0 to 1.5, and 0 turns that layer off, so `music: 0` leaves effects only. Open the page with `?mix` to hear each sound by itself, move the levels while it plays, and copy the line to paste in.
+
+## A second look for one audience
+
+The `theme` block in `js/content.js` describes one extra colour scheme: a page colour, a metal for the new mech's trim, and a motor whine in place of the engine hum. The first mech keeps its own colours in every look. It is only offered on a link that asks for it by its key. With the block as it ships, that link ends in `?for=austin`. The link opens in that look and shows a switch for it in the bottom bar. Every other visitor gets the house look and no switch.
+
+It is colour and sound only. It carries no company's name, logo or lettering.
+
 ## Deploy
 
 Copy everything into the root of the `suprithchandrashekar.github.io` repo, commit and push to `main`. GitHub Pages serves it as is. `.nojekyll` tells Pages to skip the Jekyll build.
@@ -129,6 +164,8 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - `#builds`, `#numbers`, `#method`, `#route`, `#finish` open the page at that sector.
 - `?p=0.5` opens at any scroll position between 0 and 1.
 - `?lite` forces the low-memory path used on phones (smaller textures, simpler glass).
+- `?mix` opens the sound mixer.
+- `?for=austin` opens in the second look and shows its switch.
 - `?fit` opens the model panel. `?model=assets/models/name.glb` runs that model for one visit. Only files on this site can be named. `yaw`, `tilt`, `height`, `lift`, `speed`, `clip`, `idle`, `inPlace=0` and `stride=0` work on the address too.
 - `?still` turns off easing and the start lights, which helps with screenshots.
 - Double-click the BG COLOR label to go back to `#2260d9`. The chosen colour is kept in `localStorage`.
@@ -138,9 +175,9 @@ The repo's pre-commit hook runs `scripts/redact-pii.mjs`. If your private patter
 - The page needs WebGL 2. Without it, the title stays as a first screen and the INFO content is laid out below it as a normal page.
 - With "reduce motion" set in the OS, the start lights are skipped, scroll is not eased and the runner only moves its legs when you scroll.
 - On a pale background the interface ink flips to black. The runner keeps its own colours.
-- The runner is an original design. It is modelled by a Blender script, `tools/blender/build_mech.py`, and saved as `assets/mech/apex.glb`. See `tools/blender/README.md` to rebuild it.
-- Its paint is set in `js/mech.js`: gloss black armour, gold coach lines, red brake calipers. The `paints` function holds every colour. The reflections come from a small studio baked at start-up, and the floor of that studio takes the page's background colour.
-- A hard scroll, or the launch off the blocks, spreads the four blades on its back and lengthens the exhaust. Flat out, arcs jump from the blade tips. Scrolling harder also raises the stride rate.
+- Both mechs are original designs. The first is built from boxes and cylinders in `js/mech-classic.js`. The new one is modelled by a Blender script, `tools/blender/build_mech.py`, and saved as `assets/mech/apex.glb`. See `tools/blender/README.md` to rebuild it.
+- The new mech's paint is set in `js/mech.js`: gloss black armour, gold coach lines, red brake calipers. The `paints` function holds every colour. The reflections come from a small studio baked at start-up, and the floor of that studio takes the page's background colour.
+- On the new mech, a hard scroll, or the launch off the blocks, spreads the four blades on its back and lengthens the exhaust. Flat out, arcs jump from the blade tips. Scrolling harder also raises the stride rate.
 - Focus lines crowd in from the frame edges on a hard scroll and at the start. Dust kicks up at each foot strike. Blades, arcs, focus lines and dust are all off under "reduce motion".
 
 ## Credits
