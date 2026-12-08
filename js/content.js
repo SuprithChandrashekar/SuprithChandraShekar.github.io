@@ -7,7 +7,7 @@ export const SITE = {
     name: "Suprith Chandra Shekar",
     code: "SCS",
     role: "Quality engineer",
-    status: "Quality engineering intern on Tesla Megapack. M.S. Industrial Engineering at UIUC, May 2027. Open to full-time quality engineering roles from June 2027.",
+    status: "M.S. Industrial Engineering at UIUC, May 2027. Open to full-time quality engineering roles from June 2027.",
     links: [
       { label: "LinkedIn", href: "https://www.linkedin.com/in/suprith-c-shekar" },
       { label: "GitHub", href: "https://github.com/SuprithChandrashekar" },
@@ -20,9 +20,9 @@ export const SITE = {
   connect: { label: "Connect on LinkedIn", href: "https://www.linkedin.com/in/suprith-c-shekar", mark: "SCS" },
 
   hero: {
-    titleLines: ["IT", "STARTED", "WITH", "BRAKES."],
-    tagline: "I take the part that isn't allowed to fail.",
-    byline: "Suprith Chandra Shekar. Quality engineering intern, Tesla Megapack. Deloitte before that.",
+    titleLines: ["SUPRITH", "CHANDRA", "SHEKAR"],
+    tagline: "Quality engineering intern, Tesla Megapack.",
+    byline: "M.S. Industrial Engineering, UIUC, May 2027. Open to full-time quality engineering roles from June 2027.",
     cue: "Scroll to run"
   },
 
@@ -58,9 +58,10 @@ export const SITE = {
 
   /* The short version, shown at the top of INFO. */
   about: [
-    "I'm a quality engineering intern on Megapack at Tesla's Megafactory in Texas, and I finish an M.S. in Industrial Engineering at UIUC in May 2027.",
-    "Every job I've had was the same job in a different building. On a 60-member race team I owned the brakes and the quality gate. At Deloitte I wrote the phase gates for a 200-person ServiceNow programme, then owned release governance across 30+ system interfaces. My thesis is the verification plan for a mixed-reality simulator where clinicians can get a procedure wrong safely. At Tesla I run containments, gage and capability studies, and build the dashboards my team works from.",
-    "I go where failure is expensive and build the system that catches it. I'm looking for a full-time quality engineering role from June 2027."
+    "Quality engineering intern on Megapack at Tesla's Megafactory in Texas since August 2026. M.S. Industrial Engineering at UIUC, May 2027, GPA 3.91.",
+    "At Tesla I have led a line-side containment and its 8D, run gage and torque capability studies in Minitab, and built the dashboard my team uses to track validation tickets.",
+    "Before that I spent 2.5 years at Deloitte on a 200-person ServiceNow programme and was promoted ahead of cycle. In college I was quality lead and braking lead on a 60-member race team that won a national title in 2020.",
+    "I'm looking for a full-time quality engineering role from June 2027."
   ],
 
   /* What I did at one stop on the route, in the shape a recruiter asks for: what I did and
@@ -94,10 +95,10 @@ export const SITE = {
   /* Six sectors along the runway. `at` is the scroll position each nav button jumps to. */
   sectors: [
     { id: "start",   label: "Start",   at: 0.0,   from: 0.0,   caption: "" },
-    { id: "builds",  label: "Builds",  at: 0.112, from: 0.09,  caption: "On a race team I owned the brakes. The habit stuck. Six builds, brakes first." },
-    { id: "numbers", label: "Numbers", at: 0.372, from: 0.36,  caption: "Six numbers. Each one comes with its context." },
-    { id: "method",  label: "Method",  at: 0.598, from: 0.585, caption: "Four dials, set where I work." },
-    { id: "route",   label: "Route",   at: 0.778, from: 0.765, caption: "Race bay to Megafactory, with the thread that carried over at each stop." },
+    { id: "builds",  label: "Projects", at: 0.112, from: 0.09,  caption: "Six projects, oldest first." },
+    { id: "numbers", label: "Numbers", at: 0.372, from: 0.36,  caption: "Six numbers, each with its source." },
+    { id: "method",  label: "Method",  at: 0.598, from: 0.585, caption: "How I work, in four settings." },
+    { id: "route",   label: "Career",  at: 0.778, from: 0.765, caption: "Where I have worked, oldest first." },
     { id: "finish",  label: "Finish",  at: 1.0,   from: 0.945, caption: "" }
   ],
 
@@ -149,7 +150,7 @@ export const SITE = {
       slug: "simulator",
       kicker: "M.S. thesis, verification and validation",
       title: "Procedure Simulator V&V",
-      tagline: "The test plan for a simulator where clinicians can fail safely.",
+      tagline: "Verification and validation plan for a mixed-reality neonatal procedure simulator.",
       blurb: "I designed the verification and validation framework for a mixed-reality neonatal procedure simulator with DFSS and DMADV: project charter, CTQ tree, and an FMEA risk register that ranks seven failure modes by RPN. I chose the evaluation instruments and drafted the study protocol.",
       meta: [["Role", "V&V lead"], ["Lab", "HXRI, UIUC"], ["Method", "DFSS, FMEA"]],
       stack: ["DFSS / DMADV", "FMEA", "CTQ tree", "Meta Quest 3", "SUS, Sim-TLX, SSQ"],
@@ -182,64 +183,64 @@ export const SITE = {
       title: "Evidence first",
       poles: ["Opinion", "Data"],
       set: 0.93,
-      body: "A gage study before I trust a tester. A capability study before I sign off a joint."
+      body: "I run a gage study before I trust a tester and a capability study before I sign off a joint."
     },
     {
-      title: "Systems thinking",
+      title: "Failure modes first",
       poles: ["Happy path", "Failure modes"],
       set: 0.86,
-      body: "A line is a system with dependencies, constraints and failure modes. I design for the failure modes first."
+      body: "I start a design or process review from its FMEA: what can fail, how it gets caught and who owns it."
     },
     {
       title: "AI, with me in control",
       poles: ["By hand", "With agents"],
       set: 0.8,
-      body: "Agents do the legwork on my task board. I set the work, review it and own the call."
+      body: "AI agents do the legwork on my task board. I set the work, review it and make the call."
     },
     {
-      title: "Operational honesty",
-      poles: ["Impressive", "True"],
+      title: "Sourced numbers",
+      poles: ["Rounded up", "As measured"],
       set: 0.97,
-      body: "A metric gets its context or it stays out. Every number here says where it came from."
+      body: "Each number on this page names where it came from."
     }
   ],
 
-  /* Oldest first, because the story starts with brakes. */
+  /* Oldest first. `thread` is the strip at the foot of each panel: the methods used there. */
   route: [
     {
       period: "2018 to 2022",
       org: "R.V. College of Engineering",
       role: "B.E. Mechanical Engineering. Team Helios Racing, lead engineer and quality lead",
       body: "Owned the braking subsystem on a 60-member race team. National champions at Enduro Student India 2020. Interned at Larsen & Toubro Defense in 2020.",
-      thread: "Nothing leaves the bay without an inspection gate."
+      thread: "DFMEA, DFM/DFA, GD&T, incoming inspection."
     },
     {
       period: "2022 to 2024",
       org: "Deloitte",
       role: "Consulting Analyst, Customer Strategy and Applied Design. Bengaluru",
       body: "Phase-gate roadmaps and milestone governance for a 200-person ServiceNow ITSM/ITOM programme at a German enterprise. Pre-sales, RFP responses and executive presentations.",
-      thread: "A 200-person plan is a sequence of gates with owners."
+      thread: "Phase gates, dependency tracking, stakeholder workshops."
     },
     {
       period: "2024",
       org: "Deloitte",
       role: "Consultant, Enterprise Technology & Performance. Promoted ahead of cycle",
       body: "Execution governance for multi-site deployments across 30+ system interfaces. Wrote the SOPs and led defect resolution for a 10-person team.",
-      thread: "Every release is a quality event."
+      thread: "Release governance, SOPs, defect resolution."
     },
     {
       period: "2025 to 2027",
       org: "University of Illinois",
       role: "M.S. Industrial Engineering, Urbana-Champaign. Graduate teaching assistant",
       body: "Design for Six Sigma, applied statistics, manufacturing quality and operations research. Thesis at the HXRI Lab: verification and validation of a mixed-reality simulator for neonatal procedure training.",
-      thread: "The statistics under the gates. SPC, DOE and measurement-system analysis."
+      thread: "SPC, DOE, MSA, Design for Six Sigma."
     },
     {
       period: "Aug 2026 to now",
       org: "Tesla",
       role: "Quality engineering intern, Megapack",
       body: "Megafactory Texas in Brookshire, on the battery quality team while new lines come into production. Containment and 8D, gage and capability studies, and the dashboard the team works from.",
-      thread: "The same gates, on a product that sits on the grid."
+      thread: "8D, PFMEA, control plans, gage and capability studies in Minitab."
     }
   ],
 
@@ -253,9 +254,9 @@ export const SITE = {
 
   finale: {
     /* Converges out of the dust at the end of the runway. Wide and tall layouts. */
-    linesWide: ["I SPEAK BOARDROOM", "AND FACTORY FLOOR."],
-    linesTall: ["I SPEAK", "BOARDROOM", "AND FACTORY", "FLOOR."],
-    sub: "At Deloitte I sat where the plan gets approved. At Tesla I stand where it gets built."
+    linesWide: ["AVAILABLE FROM", "JUNE 2027"],
+    linesTall: ["AVAILABLE", "FROM", "JUNE 2027"],
+    sub: "I'm looking for a full-time quality engineering role from June 2027. LinkedIn is the fastest way to reach me."
   }
 };
 
