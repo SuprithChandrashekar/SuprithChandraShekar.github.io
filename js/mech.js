@@ -342,12 +342,13 @@ export function createMech({ renderer, tint = 0x2260d9 } = {}) {
     return n;
   }
 
-  /* Swap the gold trim and visor for another metal, or pass null for the gold again. */
+  /* Swap the gold trim and visor for another metal, or pass null for the gold again. A look
+     that names an eye colour keeps the visor in it while the trim changes. */
   const gold = { trim: P.gold.color.getHex(), visor: P.visor.color.getHex() };
-  function setTrim(hex) {
+  function setTrim(hex, look = null) {
     const plain = hex === null || hex === undefined;
     P.gold.color.set(plain ? gold.trim : hex);
-    P.visor.color.set(plain ? gold.visor : hex);
+    P.visor.color.set(plain ? gold.visor : look && look.eyes ? look.eyes : hex);
   }
 
   /* Re-bake the reflections when the page's background colour changes. With again set

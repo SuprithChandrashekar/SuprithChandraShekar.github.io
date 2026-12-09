@@ -122,6 +122,7 @@ async function boot() {
   let running = "";         // "classic", "apex", or "model" for anything loaded from a file
   let home = RUNNER_DEFAULTS.model;   // the mech to go back to when a model is given up on
   let trim = null;          // the metal the guest look gives the mech, or null for its gold
+  let look = null;          // the guest look itself while it is on, for runners that read more of it
   const NAMES = { classic: "The first mech", apex: "Apex, the new mech" };
   // the cel-drawn mech sizes its ink line and screentone dots to the screen
   const view = () => [renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360)), renderer.getPixelRatio()];
@@ -154,7 +155,7 @@ async function boot() {
     running = builtIn ? spec.model : "model";
     if (builtIn) home = spec.model;
     ui.setMech(running === "apex");
-    next.setTrim(trim);
+    next.setTrim(trim, look);
     if (next.setView) next.setView(...view());
     scene.add(next.root);
     if (show && !builtIn) panel.tell(title, "Loading.");
@@ -194,8 +195,6 @@ async function boot() {
     const asked = params.get("mech");
     if (BUILT_IN.includes(asked)) first.model = asked;
     else if (BUILT_IN.includes(kept)) first.model = kept;
-    // shown in person the page wears the second look, which was drawn around the new mech
-    else if (showcase) first.model = "apex";
   }
   useRunner(first, null, params.has("fit"));
   if (BUILT_IN.includes(runnerSpec(SITE.runner).model)) ui.offerMech();
@@ -212,10 +211,13 @@ async function boot() {
     }
   });
 
-  // The guest look gives the mech silver trim and the runner a motor's whine.
+  // The guest look repaints the mech and gives the runner a motor's whine.
   onThemeChange = (theme) => {
     trim = theme && theme.trim ? theme.trim : null;
-    mech.setTrim(trim);
+    look = theme || null;
+    mech.setTrim(trim, look);
+    // the code's wave takes the look's accent, or the page colour when there is none
+    code.setAccent(look && look.accent ? look.accent : bgHex);
     audio.setElectric(Boolean(theme && theme.electric));
   };
 
@@ -256,7 +258,7 @@ async function boot() {
     clearTimeout(tintTimer);
     tintTimer = setTimeout(() => mech.setTint(hex), 160);
     scene.fog.color.copy(bg);
-    code.setAccent(hex);
+    code.setAccent(look && look.accent ? look.accent : hex);
     world.setInk(ink);
     fx.setInk(ink);
     title.ink = ink;

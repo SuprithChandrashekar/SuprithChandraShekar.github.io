@@ -34,11 +34,20 @@ export const SITE = {
      and set these by ear. */
   sound: { volume: 0.8, effects: 1, engine: 1, music: 1 },
 
-  /* A second look: red page, silver trim. It is worn in showcase mode (?showcase), and on a
-     link that ends in ?for=austin. Nobody else is offered it.
-     bg is the page colour, trim replaces the new mech's gold, and electric gives the runner
-     the whine of a motor in place of its engine hum. */
-  theme: { key: "austin", label: "Austin", bg: "#b3141d", trim: "#dfe3e8", electric: true },
+  /* A second look: graphite page, white type, red kept to the accents. It is worn in
+     showcase mode (?showcase), and on a link that ends in ?for=austin. Nobody else is
+     offered it.
+     bg is the page colour, panel the boxes that sit on it and line their hairlines.
+     accent colours the rules, the progress strips, the start lights and the mech's lamps.
+     plates repaints the first mech's orange plates, trim replaces the new mech's gold, and
+     eyes is the colour of either mech's eye band. electric gives the runner the whine of a
+     motor in place of its engine hum. */
+  theme: {
+    key: "austin", label: "Austin",
+    bg: "#0f1115", panel: "#1a1d23", line: "#30343c",
+    accent: "#e31937", plates: "#e31937", trim: "#d9dde3", eyes: "#ffb53a",
+    electric: true
+  },
 
   /* The runner. "classic" is the first mech and "apex" the black and gold one. Whichever
      is named here is the one visitors meet, and NEW MECH in the bottom bar switches between
