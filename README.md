@@ -155,7 +155,7 @@ For showing the page to someone in person. Add `?showcase` to the address.
 - `Q` or End shows the LinkedIn code full screen. `M` switches the mech, `S` the sound, `F` full screen.
 - Scrolling by hand still works, and the captions follow.
 - Hands-free: `?showcase&auto`, or press `A`. The page walks itself through every stop, holds each for about as long as its caption takes to read, waits 14 seconds at the finish for the code to be scanned, and starts again. Any other key, the wheel or a touch hands control back.
-- It opens in the second look (red page, silver trim) with the new mech. `?showcase&mech=classic` keeps the first mech.
+- It opens in the second look (graphite page, white type, red accents) with the first mech. `?showcase&mech=apex` shows the new mech.
 - The screen is kept awake and the pointer hides after three still seconds.
 - The stops are built from `js/content.js`: every build, number, dial and route stop, then the `proof` items at their stop.
 
@@ -181,7 +181,7 @@ A QR code for the address in `connect.href` in `js/content.js`. It appears at th
 
 ## A second look for one audience
 
-The `theme` block in `js/content.js` describes one extra colour scheme: a page colour, a metal for the new mech's trim, and a motor whine in place of the engine hum. The first mech keeps its own colours in every look. It is only offered on a link that asks for it by its key. With the block as it ships, that link ends in `?for=austin`. The link opens in that look and shows a switch for it in the bottom bar. Every other visitor gets the house look and no switch.
+The `theme` block in `js/content.js` describes one extra colour scheme. `bg` is the page colour, `panel` and `line` colour the boxes on it, and `accent` colours the rules, progress strips, start lights and lamps. `plates` repaints the first mech's orange plates, `trim` replaces the new mech's gold, and `eyes` is the eye band on either mech. `electric` swaps the engine hum for a motor whine. Leave a key out and that part keeps its usual colour. It is only offered on a link that asks for it by its key. With the block as it ships, that link ends in `?for=austin`. The link opens in that look and shows a switch for it in the bottom bar. Every other visitor gets the house look and no switch.
 
 It is colour and sound only. It carries no company's name, logo or lettering.
 

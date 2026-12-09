@@ -208,28 +208,38 @@ export function createClassicMech() {
     frame: paint({ base: 0x3d404a, shade: 0x25272f, tone: 0x15161b, core: 0x070709, line: 0x858a95, lineAlpha: 0.32, spec: 0xa3a9b6, gloss: 0.8 }),
     orange: paint({ base: 0xe8551c, shade: 0xb1380f, tone: 0x872808, core: 0x2a0c03, line: 0x5e1b05, lineAlpha: 0.5, spec: 0xffdcc0 }),
     joint: paint({ base: 0x212329, shade: 0x131419, tone: 0x0b0b0e, core: 0x050506, spec: 0x5c606a, gloss: 0.5 }),
-    // lamps: a red tail bar and brake strips, a green sensor band
+    // lamps: a red tail bar and brake strips, green marker strips, and the eye band on its own
+    // paint so a look can colour it apart from the strips
     red: paint({ base: 0xff2a2a, flat: 1 }),
-    green: paint({ base: 0xa6e23a, flat: 1 })
+    green: paint({ base: 0xa6e23a, flat: 1 }),
+    eye: paint({ base: 0xa6e23a, flat: 1 })
   };
 
-  /* The second look. On the red page the orange plates turn black, the lamps take the
-     look's metal and the armour's shadows lose their blue, so the mech sits in a page of
-     red, black, white and silver. Passing null gives it its own colours back. */
+  /* The second look. The orange plates take the look's plate colour (black if it names
+     none), the lamps take its accent and metal, the eye band its eye colour, and the
+     armour's shadows lose their blue. Passing null gives the mech its own colours back. */
   const KEYS = { base: "uBase", shade: "uShade", tone: "uTone", core: "uCore", line: "uLine", spec: "uSpec" };
   const keep = (m) => Object.fromEntries(Object.entries(KEYS).map(([k, u]) => [k, m.uniforms[u].value.clone()]));
-  const own = { orange: keep(P.orange), armour: keep(P.armour), red: keep(P.red), green: keep(P.green) };
+  const own = { orange: keep(P.orange), armour: keep(P.armour), red: keep(P.red), green: keep(P.green), eye: keep(P.eye) };
   const lay = (m, c) => { for (const [k, v] of Object.entries(c)) m.uniforms[KEYS[k]].value.copy(typeof v === "number" ? rgb(v) : v); };
-  function setTrim(hex) {
+  function setTrim(hex, look = null) {
     if (hex === null || hex === undefined) {
       for (const name of Object.keys(own)) lay(P[name], own[name]);
       return;
     }
     const metal = new THREE.Color(hex).getHex();
-    lay(P.orange, { base: 0x1b1c21, shade: 0x101115, tone: 0x09090c, core: 0x030304, line: 0x8a8f99, spec: 0xc9ced6 });
+    // the plates take the look's own plate colour if it names one, and are black otherwise
+    if (look && look.plates) {
+      const c = new THREE.Color(look.plates);
+      const at = (k) => rgb(c.clone().multiplyScalar(k).getHex());
+      lay(P.orange, { base: at(1), shade: at(0.72), tone: at(0.5), core: at(0.16), line: at(0.36), spec: 0xffffff });
+    } else {
+      lay(P.orange, { base: 0x1b1c21, shade: 0x101115, tone: 0x09090c, core: 0x030304, line: 0x8a8f99, spec: 0xc9ced6 });
+    }
     lay(P.armour, { shade: 0xc3c6cd, tone: 0x9a9ea8 });
-    lay(P.red, { base: 0xffffff });
+    lay(P.red, { base: look && look.accent ? rgb(new THREE.Color(look.accent).getHex()) : 0xffffff });
     lay(P.green, { base: metal });
+    lay(P.eye, { base: look && look.eyes ? rgb(new THREE.Color(look.eyes).getHex()) : metal });
   }
 
   const ink = new THREE.ShaderMaterial({
@@ -286,7 +296,7 @@ export function createClassicMech() {
   // smooth aero helmet, longer behind than in front, with one sensor band
   part(head, P.armour, [0.21, 0.25, 0.3], { e1: 0.95, e2: 0.9, taper: -0.08 }, [0, 0.2, 0.05]);
   part(head, P.frame, [0.15, 0.1, 0.15], { e1: 0.7, e2: 0.75 }, [0, 0.02, -0.1]);
-  part(head, P.green, [0.178, 0.052, 0.13], { e1: 0.5, e2: 0.8 }, [0, 0.2, -0.14]);
+  part(head, P.eye, [0.178, 0.052, 0.13], { e1: 0.5, e2: 0.8 }, [0, 0.2, -0.14]);
 
   const makeArm = (sx) => {
     const shoulder = node(chest, sx * 0.68, 0.46, 0);

@@ -170,6 +170,11 @@ export function createUI({ content, onJump, onRestart, onBg, onSound = () => {},
     if (themed) root.dataset.theme = guest.key;
     else delete root.dataset.theme;
     themeBtn.setAttribute("aria-pressed", String(themed));
+    // the look's own accent, panel and hairline colours, where it names them
+    for (const [key, name] of [["accent", "--accent"], ["panel", "--black"], ["line", "--grey-line"]]) {
+      if (themed && guest[key]) root.style.setProperty(name, guest[key]);
+      else root.style.removeProperty(name);
+    }
     applyBg(themed ? guest.bg : saved, false);
     onTheme(themed ? guest : null);
   }
